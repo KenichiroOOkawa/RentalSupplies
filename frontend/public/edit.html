@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>備品編集 | 備品貸出管理</title>
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="js/supply-form.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">本文へ移動</a>
+  <header class="site-header">
+    <div class="header-content">
+      <a class="site-title" href="index.html">備品貸出管理</a>
+      <nav aria-label="メインメニュー">
+        <a href="index.html">備品一覧</a>
+        <a href="register.html">備品登録</a>
+        <a href="history.html">貸借履歴</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main-content" class="container">
+    <h1>備品編集</h1>
+    <p id="form-status" class="field-help" role="status" aria-live="polite">情報を読み込んでいます…</p>
+    <p id="form-error" class="api-error" role="alert" hidden></p>
+    <p id="form-success" class="api-success" role="status" hidden></p>
+    <button id="load-retry" type="button" class="button" hidden>情報を再取得</button>
+    <noscript><p class="api-error">この画面の操作にはJavaScriptを有効にしてください。</p></noscript>
+    <form id="supply-form" data-operation="edit" class="panel form-panel" aria-label="備品編集の入力項目">
+      <fieldset id="form-fields" disabled>
+        <div class="field">
+          <label for="supply-id">備品ID</label>
+          <input id="supply-id" name="supplyID" type="text" value="" readonly aria-describedby="supply-id-help">
+          <p id="supply-id-help" class="field-help">備品IDは変更できません。</p>
+        </div>
+        <div class="field">
+          <label for="supply-name">備品名 <span class="required">必須</span></label>
+          <input id="supply-name" name="supplyName" type="text" value="" required>
+        </div>
+        <div class="field">
+          <label for="category">カテゴリ <span class="required">必須</span></label>
+          <select id="category" name="categoryID" required><option value="" selected disabled>選択してください</option></select>
+          <p class="field-help">既存のカテゴリから選択してください。</p>
+        </div>
+        <p class="field-help">貸出履歴にも変更後の備品名が表示されます。</p>
+        <div class="form-actions">
+          <button id="submit-button" type="submit" class="button button-primary" disabled>変更を保存</button>
+          <a href="index.html" class="button">キャンセル</a>
+        </div>
+      </fieldset>
+    </form>
+    <a href="index.html" class="back-link">備品一覧へ戻る</a>
+  </main>
+</body>
+</html>

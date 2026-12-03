@@ -1,0 +1,625 @@
+﻿確認結果: curl 84リクエスト・130項目すべて成功。失敗0件。
+カテゴリ取得、登録、検索、編集、貸出、返却、履歴、入力検証、例外応答を確認。
+テストデータはカテゴリ1件・備品2件・貸出履歴21件。対象ID限定で削除し残存0件を確認。
+未実施は同時要求の競合、期限到達前後・OVERDUE、障害注入によるロールバック。
+
+バックエンド curl 再確認結果
+実行開始: 2026-11-21T08:03:03.9588114+09:00
+接続先: http://localhost:18080
+識別接頭辞: curl_recheck_20261121_080303_9e7c64
+事前状態: ユーザー起動済みPostgreSQLコンテナmyapp-dbの稼働とpg_isready accepting connectionsを確認。
+初回の通常権限docker確認はアクセス拒否のため、必要な権限で再確認した。
+バックエンドは事前に8080/18080で応答しなかったため、今回専用ポート18080で起動。
+起動コマンド: "C:\Program Files\Java\jdk-25.0.5.0.3\bin\java.exe" -jar "backend/build/libs/rental-supplies.jar" --server.port=18080
+JARは2026-11-17作成。backend/src/mainにJARより新しいファイルがないことを確認。
+Java 25.0.5.0.3 / Spring Boot 4.1.2 / PostgreSQL 16
+curl: curl 8.22.0 (Windows) libcurl/8.22.0 Schannel zlib/1.3.2 WinIDN WinLDAP
+API確認はすべて実際のcurl.exe。PowerShellは応答の検証と記録に使用。
+コマンドに記載された一時JSONファイルは後片付けで削除。再現時は併記した本文をUTF-8ファイルに保存して指定する。
+
+[1] カテゴリ一覧
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'GET' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\1-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/api/categories'
+curl終了コード: 0 / HTTP: 200 / 期待HTTP: 200
+応答本文: [{"categoryId":1,"categoryName":"機器（小型）"},{"categoryId":2,"categoryName":"機器（大型）"},{"categoryId":3,"categoryName":"本"},{"categoryId":4,"categoryName":"その他"}]
+PASS curl終了コードとHTTPステータス
+PASS 初期カテゴリを取得
+
+[2] 備品名空白のBean Validation
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'POST' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\2-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/registSupply' '--header' 'Content-Type: application/json' '--data-binary' '@C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\2-request.json'
+リクエスト本文 UTF-8: {"supplyName":"　 ","categoryID":1}
+curl終了コード: 0 / HTTP: 400 / 期待HTTP: 400
+応答本文: {"code":"REGIST_FALLED","message":"備品名を入力してください"}
+PASS curl終了コードとHTTPステータス
+PASS 登録入力エラーコード
+
+[3] カテゴリ排他指定
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'POST' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\3-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/registSupply' '--header' 'Content-Type: application/json' '--data-binary' '@C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\3-request.json'
+リクエスト本文 UTF-8: {"supplyName":"test","categoryID":1,"newCategoryName":"test"}
+curl終了コード: 0 / HTTP: 400 / 期待HTTP: 400
+応答本文: {"code":"REGIST_FALLED","message":"既存カテゴリと新カテゴリ名のどちらか一方を指定してください"}
+PASS curl終了コードとHTTPステータス
+PASS 排他指定入力エラーコード
+
+[4] 登録JSON構文不正
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'POST' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\4-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/registSupply' '--header' 'Content-Type: application/json' '--data-binary' '@C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\4-request.json'
+リクエスト本文 UTF-8: {
+curl終了コード: 0 / HTTP: 400 / 期待HTTP: 400
+応答本文: {"code":"REGIST_FALLED","message":"JSON形式や項目の型を確認してください"}
+PASS curl終了コードとHTTPステータス
+PASS Adviceの登録JSONエラーコード
+
+[5] 編集JSON型不正
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'PUT' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\5-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/modifySupply' '--header' 'Content-Type: application/json' '--data-binary' '@C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\5-request.json'
+リクエスト本文 UTF-8: {"supplyID":"invalid"}
+curl終了コード: 0 / HTTP: 400 / 期待HTTP: 400
+応答本文: {"code":"SUPPLY_FALLED","message":"JSON形式や項目の型を確認してください"}
+PASS curl終了コードとHTTPステータス
+PASS Adviceの編集JSONエラーコード
+
+[6] 貸出JSON構文不正
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'POST' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\6-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/borrowSupply' '--header' 'Content-Type: application/json' '--data-binary' '@C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\6-request.json'
+リクエスト本文 UTF-8: {
+curl終了コード: 0 / HTTP: 400 / 期待HTTP: 400
+応答本文: {"code":"BORROW_FALLED","message":"貸出申請のJSON形式や項目の型を確認してください"}
+PASS curl終了コードとHTTPステータス
+PASS Adviceの貸出JSONエラーコード
+
+[7] 小数ID拒否
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'POST' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\7-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/registSupply' '--header' 'Content-Type: application/json' '--data-binary' '@C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\7-request.json'
+リクエスト本文 UTF-8: {"supplyName":"test","categoryID":1.5}
+curl終了コード: 0 / HTTP: 400 / 期待HTTP: 400
+応答本文: {"code":"REGIST_FALLED","message":"JSON形式や項目の型を確認してください"}
+PASS curl終了コードとHTTPステータス
+PASS 整数への小数切捨てを拒否
+
+[8] 新カテゴリと備品の登録・前後空白除去
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'POST' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\8-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/registSupply' '--header' 'Content-Type: application/json' '--data-binary' '@C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\8-request.json'
+リクエスト本文 UTF-8: {"supplyName":"　curl_recheck_20261121_080303_9e7c64-ＡＢＣ%_! ","newCategoryName":" curl_recheck_20261121_080303_9e7c64-category　"}
+curl終了コード: 0 / HTTP: 200 / 期待HTTP: 200
+応答本文: {"supplyID":1138}
+PASS curl終了コードとHTTPステータス
+
+[9] 新カテゴリを一覧で確認
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'GET' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\9-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/api/categories'
+curl終了コード: 0 / HTTP: 200 / 期待HTTP: 200
+応答本文: [{"categoryId":1,"categoryName":"機器（小型）"},{"categoryId":2,"categoryName":"機器（大型）"},{"categoryId":3,"categoryName":"本"},{"categoryId":4,"categoryName":"その他"},{"categoryId":482,"categoryName":"curl_recheck_20261121_080303_9e7c64-category"}]
+PASS curl終了コードとHTTPステータス
+PASS カテゴリ名の前後空白除去
+
+[10] 同名カテゴリ登録拒否
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'POST' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\10-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/registSupply' '--header' 'Content-Type: application/json' '--data-binary' '@C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\10-request.json'
+リクエスト本文 UTF-8: {"supplyName":"curl_recheck_20261121_080303_9e7c64-duplicate","newCategoryName":"　curl_recheck_20261121_080303_9e7c64-category "}
+curl終了コード: 0 / HTTP: 409 / 期待HTTP: 409
+応答本文: {"code":"CATEGORY_ALREADY_EXISTS","message":"同名のカテゴリが存在します。既存カテゴリを選択してください"}
+PASS curl終了コードとHTTPステータス
+PASS 同名カテゴリは409
+
+[11] 既存カテゴリで同名備品を登録
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'POST' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\11-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/registSupply' '--header' 'Content-Type: application/json' '--data-binary' '@C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\11-request.json'
+リクエスト本文 UTF-8: {"supplyName":"curl_recheck_20261121_080303_9e7c64-ＡＢＣ%_!","categoryID":482}
+curl終了コード: 0 / HTTP: 200 / 期待HTTP: 200
+応答本文: {"supplyID":1139}
+PASS curl終了コードとHTTPステータス
+
+[12] 完全一致・英数字全半角・カテゴリAND検索
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'GET' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\12-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/searchSupply?categoryId=482' '--get' '--data-urlencode' 'categoryID=482' '--data-urlencode' 'nameMatch=exact' '--data-urlencode' 'supplyName= curl_recheck_20261121_080303_9e7c64-ABC%_!　'
+curl終了コード: 0 / HTTP: 200 / 期待HTTP: 200
+応答本文: [{"supplyId":1138,"supplyName":"curl_recheck_20261121_080303_9e7c64-ＡＢＣ%_!","categoryID":482,"categoryName":"curl_recheck_20261121_080303_9e7c64-category","status":"AVAILABLE","activeLoanId":null,"dueAt":null,"overdue":false},{"supplyId":1139,"supplyName":"curl_recheck_20261121_080303_9e7c64-ＡＢＣ%_!","categoryID":482,"categoryName":"curl_recheck_20261121_080303_9e7c64-category","status":"AVAILABLE","activeLoanId":null,"dueAt":null,"overdue":false}]
+PASS curl終了コードとHTTPステータス
+PASS 完全一致・同名備品のID昇順・両カテゴリ別名
+PASS 登録時の名前と在庫あり・期限なし
+
+[13] 部分一致の%・_・!は通常文字
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'GET' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\13-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/searchSupply' '--get' '--data-urlencode' 'categoryID=482' '--data-urlencode' 'nameMatch=partial' '--data-urlencode' 'supplyName=%_!'
+curl終了コード: 0 / HTTP: 200 / 期待HTTP: 200
+応答本文: [{"supplyId":1138,"supplyName":"curl_recheck_20261121_080303_9e7c64-ＡＢＣ%_!","categoryID":482,"categoryName":"curl_recheck_20261121_080303_9e7c64-category","status":"AVAILABLE","activeLoanId":null,"dueAt":null,"overdue":false},{"supplyId":1139,"supplyName":"curl_recheck_20261121_080303_9e7c64-ＡＢＣ%_!","categoryID":482,"categoryName":"curl_recheck_20261121_080303_9e7c64-category","status":"AVAILABLE","activeLoanId":null,"dueAt":null,"overdue":false}]
+PASS curl終了コードとHTTPステータス
+PASS LIKE特殊文字のエスケープ
+
+[14] カテゴリ別名の矛盾
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'GET' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\14-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/searchSupply?categoryId=482' '--get' '--data-urlencode' 'categoryID=483'
+curl終了コード: 0 / HTTP: 400 / 期待HTTP: 400
+応答本文: {"code":"BAD_REQUEST","message":"カテゴリIDの指定が一致していません"}
+PASS curl終了コードとHTTPステータス
+PASS カテゴリ別名の矛盾を拒否
+
+[15] 検索方式不正
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'GET' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\15-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/searchSupply' '--get' '--data-urlencode' 'nameMatch=invalid'
+curl終了コード: 0 / HTTP: 400 / 期待HTTP: 400
+応答本文: {"code":"BAD_REQUEST","message":"検索方式はpartialまたはexactを指定してください"}
+PASS curl終了コードとHTTPステータス
+PASS 検索方式の入力検証
+
+[16] カテゴリ型不正
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'GET' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\16-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/searchSupply' '--get' '--data-urlencode' 'categoryID=invalid'
+curl終了コード: 0 / HTTP: 400 / 期待HTTP: 400
+応答本文: {"code":"BAD_REQUEST","message":"リクエストを処理できませんでした"}
+PASS curl終了コードとHTTPステータス
+PASS Spring MVC共通エラー応答
+
+[17] 備品名編集
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'PUT' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\17-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/modifySupply' '--header' 'Content-Type: application/json' '--data-binary' '@C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\17-request.json'
+リクエスト本文 UTF-8: {"supplyName":"　curl_recheck_20261121_080303_9e7c64-Edited ","categoryID":482,"supplyID":1138}
+curl終了コード: 0 / HTTP: 200 / 期待HTTP: 200
+応答本文: {"supplyName":"curl_recheck_20261121_080303_9e7c64-Edited","categoryID":482,"supplyID":1138}
+PASS curl終了コードとHTTPステータス
+PASS 編集ID維持・前後空白除去
+
+[18] 編集名空白
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'PUT' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\18-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/modifySupply' '--header' 'Content-Type: application/json' '--data-binary' '@C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\18-request.json'
+リクエスト本文 UTF-8: {"supplyName":"　","categoryID":482,"supplyID":1138}
+curl終了コード: 0 / HTTP: 400 / 期待HTTP: 400
+応答本文: {"code":"SUPPLY_FALLED","message":"備品ID・備品名・既存カテゴリを指定してください"}
+PASS curl終了コードとHTTPステータス
+PASS 編集Bean Validation
+
+[19] 不存在備品の編集
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'PUT' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\19-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/modifySupply' '--header' 'Content-Type: application/json' '--data-binary' '@C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\19-request.json'
+リクエスト本文 UTF-8: {"supplyName":"curl_recheck_20261121_080303_9e7c64-Edited","categoryID":482,"supplyID":2147483647}
+curl終了コード: 0 / HTTP: 404 / 期待HTTP: 404
+応答本文: {"code":"SUPPLY_NOT_FOUND","message":"指定した備品が見つかりません"}
+PASS curl終了コードとHTTPステータス
+PASS 編集対象不存在
+
+[20] 空白だけの氏名で貸出
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'POST' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\20-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/borrowSupply' '--header' 'Content-Type: application/json' '--data-binary' '@C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\20-request.json'
+リクエスト本文 UTF-8: {"borrowerName":"　 \t\n","supplyID":1138}
+curl終了コード: 0 / HTTP: 400 / 期待HTTP: 400
+応答本文: {"code":"BORROW_FALLED","message":"借りる人の氏名を入力してください"}
+PASS curl終了コードとHTTPステータス
+PASS 貸出Bean Validation
+
+[21] 貸出確定・氏名空白除去
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'POST' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\21-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/borrowSupply' '--header' 'Content-Type: application/json' '--data-binary' '@C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\21-request.json'
+リクエスト本文 UTF-8: {"borrowerName":"curl_recheck_20261121_080303_9e7c64 確認　太\t郎","supplyID":1138}
+curl終了コード: 0 / HTTP: 201 / 期待HTTP: 201
+応答本文: {"loanID":1127,"borrowStartDate":"2026-11-21T08:03:10.624243+09:00","expectedReturnDate":"2026-12-05T08:03:10.624243+09:00"}
+PASS curl終了コードとHTTPステータス
+PASS 期限が正確に336時間後・日本時間
+
+[22] 貸出後の一覧
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'GET' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\22-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/searchSupply' '--get' '--data-urlencode' 'categoryID=482' '--data-urlencode' 'nameMatch=exact' '--data-urlencode' 'supplyName=curl_recheck_20261121_080303_9e7c64-Edited'
+curl終了コード: 0 / HTTP: 200 / 期待HTTP: 200
+応答本文: [{"supplyId":1138,"supplyName":"curl_recheck_20261121_080303_9e7c64-Edited","categoryID":482,"categoryName":"curl_recheck_20261121_080303_9e7c64-category","status":"ON_LOAN","activeLoanId":1127,"dueAt":"2026-12-05T08:03:10.624243+09:00","overdue":false}]
+PASS curl終了コードとHTTPステータス
+PASS 貸出中・貸出ID・期限・超過なし
+
+[23] 二重貸出拒否
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'POST' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\23-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/borrowSupply' '--header' 'Content-Type: application/json' '--data-binary' '@C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\23-request.json'
+リクエスト本文 UTF-8: {"borrowerName":"別の人","supplyID":1138}
+curl終了コード: 0 / HTTP: 409 / 期待HTTP: 409
+応答本文: {"code":"SUPPLY_ALREADY_ON_LOAN","message":"この備品は貸出中です。同じタイミングでの他の貸出申請や二重送信による競合を含みます。最新の一覧を確認してください"}
+PASS curl終了コードとHTTPステータス
+PASS 二重貸出409
+
+[24] 不存在備品の貸出
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'POST' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\24-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/borrowSupply' '--header' 'Content-Type: application/json' '--data-binary' '@C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\24-request.json'
+リクエスト本文 UTF-8: {"borrowerName":"確認太郎","supplyID":2147483647}
+curl終了コード: 0 / HTTP: 404 / 期待HTTP: 404
+応答本文: {"code":"BORROW_FALLED","message":"指定した備品が見つかりません"}
+PASS curl終了コードとHTTPステータス
+PASS 貸出対象不存在
+
+[25] 履歴の氏名・日付・名前・ID・状態AND検索
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'GET' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\25-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/rentalLog' '--get' '--data-urlencode' 'borrowedFrom=2026-11-21' '--data-urlencode' 'borrowedTo=2026-11-21' '--data-urlencode' 'borrowerName=curl_recheck_20261121_080303_9e7c64 確認 太郎' '--data-urlencode' 'page=1' '--data-urlencode' 'status=ON_LOAN' '--data-urlencode' 'supplyID=1138' '--data-urlencode' 'supplyName=curl_recheck_20261121_080303_9e7c64-Edited'
+curl終了コード: 0 / HTTP: 200 / 期待HTTP: 200
+応答本文: {"items":[{"loanID":1127,"supplyId":1138,"supplyName":"curl_recheck_20261121_080303_9e7c64-Edited","borrowerName":"curl_recheck_20261121_080303_9e7c64確認太郎","borrow_at":"2026-11-21T08:03:10.624243+09:00","status":"ON_LOAN","return_at":null}],"hasNext":false}
+PASS curl終了コードとHTTPステータス
+PASS 氏名正規化・当日範囲・全条件AND・競合失敗履歴なし
+
+[26] 貸出ID指定返却
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'PUT' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\26-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/api/loans/1127/return'
+curl終了コード: 0 / HTTP: 200 / 期待HTTP: 200
+応答本文: {"loanID":1127,"returnDate":"2026-11-21T08:03:11.823755+09:00"}
+PASS curl終了コードとHTTPステータス
+PASS 返却対象IDと返却日時
+
+[27] 返却済み貸出の返却
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'PUT' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\27-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/api/loans/1127/return'
+curl終了コード: 0 / HTTP: 409 / 期待HTTP: 409
+応答本文: {"code":"LOAN_ALREADY_RETURNED","message":"この貸出記録は既に返却済みです。最新の一覧を確認してください"}
+PASS curl終了コードとHTTPステータス
+PASS 返却済み409
+
+[28] 不存在貸出ID返却
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'PUT' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\28-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/api/loans/2147483647/return'
+curl終了コード: 0 / HTTP: 404 / 期待HTTP: 404
+応答本文: {"code":"LOAN_NOT_FOUND","message":"指定した貸出記録が見つかりません"}
+PASS curl終了コードとHTTPステータス
+PASS 不存在返却404
+
+[29] 貸出ID=0の返却
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'PUT' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\29-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/api/loans/0/return'
+curl終了コード: 0 / HTTP: 400 / 期待HTTP: 400
+応答本文: {"code":"BAD_REQUEST","message":"有効な貸出IDを指定してください"}
+PASS curl終了コードとHTTPステータス
+PASS 返却Bean Validation
+
+[30] 貸出IDの型不正
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'PUT' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\30-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/api/loans/invalid/return'
+curl終了コード: 0 / HTTP: 400 / 期待HTTP: 400
+応答本文: {"code":"BAD_REQUEST","message":"リクエストを処理できませんでした"}
+PASS curl終了コードとHTTPステータス
+PASS 返却パス変数の型不正
+
+[31] 返却後の一覧
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'GET' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\31-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/searchSupply' '--get' '--data-urlencode' 'nameMatch=exact' '--data-urlencode' 'supplyName=curl_recheck_20261121_080303_9e7c64-Edited'
+curl終了コード: 0 / HTTP: 200 / 期待HTTP: 200
+応答本文: [{"supplyId":1138,"supplyName":"curl_recheck_20261121_080303_9e7c64-Edited","categoryID":482,"categoryName":"curl_recheck_20261121_080303_9e7c64-category","status":"AVAILABLE","activeLoanId":null,"dueAt":null,"overdue":false}]
+PASS curl終了コードとHTTPステータス
+PASS 返却後の在庫あり・貸出IDと期限なし
+
+[32] 再貸出
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'POST' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\32-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/borrowSupply' '--header' 'Content-Type: application/json' '--data-binary' '@C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\32-request.json'
+リクエスト本文 UTF-8: {"borrowerName":"curl_recheck_20261121_080303_9e7c64確認太郎","supplyID":1138}
+curl終了コード: 0 / HTTP: 201 / 期待HTTP: 201
+応答本文: {"loanID":1129,"borrowStartDate":"2026-11-21T08:03:12.951266+09:00","expectedReturnDate":"2026-12-05T08:03:12.951266+09:00"}
+PASS curl終了コードとHTTPステータス
+PASS 再貸出は新しい貸出ID
+
+[33] 古い貸出IDで返却
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'PUT' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\33-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/api/loans/1127/return'
+curl終了コード: 0 / HTTP: 409 / 期待HTTP: 409
+応答本文: {"code":"LOAN_ALREADY_RETURNED","message":"この貸出記録は既に返却済みです。最新の一覧を確認してください"}
+PASS curl終了コードとHTTPステータス
+PASS 古い貸出IDは返却済み
+
+[34] 古い返却後の貸出状態
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'GET' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\34-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/searchSupply' '--get' '--data-urlencode' 'nameMatch=exact' '--data-urlencode' 'supplyName=curl_recheck_20261121_080303_9e7c64-Edited'
+curl終了コード: 0 / HTTP: 200 / 期待HTTP: 200
+応答本文: [{"supplyId":1138,"supplyName":"curl_recheck_20261121_080303_9e7c64-Edited","categoryID":482,"categoryName":"curl_recheck_20261121_080303_9e7c64-category","status":"ON_LOAN","activeLoanId":1129,"dueAt":"2026-12-05T08:03:12.951266+09:00","overdue":false}]
+PASS curl終了コードとHTTPステータス
+PASS 現在の貸出を維持
+
+[35] 再貸出分の返却
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'PUT' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\35-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/api/loans/1129/return'
+curl終了コード: 0 / HTTP: 200 / 期待HTTP: 200
+応答本文: {"loanID":1129,"returnDate":"2026-11-21T08:03:13.390652+09:00"}
+PASS curl終了コードとHTTPステータス
+
+[36] 履歴の現在名確認用に再編集
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'PUT' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\36-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/modifySupply' '--header' 'Content-Type: application/json' '--data-binary' '@C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\36-request.json'
+リクエスト本文 UTF-8: {"supplyName":"curl_recheck_20261121_080303_9e7c64-Edited-Final","categoryID":482,"supplyID":1138}
+curl終了コード: 0 / HTTP: 200 / 期待HTTP: 200
+応答本文: {"supplyName":"curl_recheck_20261121_080303_9e7c64-Edited-Final","categoryID":482,"supplyID":1138}
+PASS curl終了コードとHTTPステータス
+
+[37] ページ分割用貸出 3/21
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'POST' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\37-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/borrowSupply' '--header' 'Content-Type: application/json' '--data-binary' '@C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\37-request.json'
+リクエスト本文 UTF-8: {"borrowerName":"curl_recheck_20261121_080303_9e7c64確認太郎","supplyID":1138}
+curl終了コード: 0 / HTTP: 201 / 期待HTTP: 201
+応答本文: {"loanID":1130,"borrowStartDate":"2026-11-21T08:03:13.616199+09:00","expectedReturnDate":"2026-12-05T08:03:13.616199+09:00"}
+PASS curl終了コードとHTTPステータス
+
+[38] ページ分割用返却 3/21
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'PUT' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\38-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/api/loans/1130/return'
+curl終了コード: 0 / HTTP: 200 / 期待HTTP: 200
+応答本文: {"loanID":1130,"returnDate":"2026-11-21T08:03:13.738777+09:00"}
+PASS curl終了コードとHTTPステータス
+
+[39] ページ分割用貸出 4/21
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'POST' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\39-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/borrowSupply' '--header' 'Content-Type: application/json' '--data-binary' '@C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\39-request.json'
+リクエスト本文 UTF-8: {"borrowerName":"curl_recheck_20261121_080303_9e7c64確認太郎","supplyID":1138}
+curl終了コード: 0 / HTTP: 201 / 期待HTTP: 201
+応答本文: {"loanID":1131,"borrowStartDate":"2026-11-21T08:03:13.874195+09:00","expectedReturnDate":"2026-12-05T08:03:13.874195+09:00"}
+PASS curl終了コードとHTTPステータス
+
+[40] ページ分割用返却 4/21
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'PUT' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\40-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/api/loans/1131/return'
+curl終了コード: 0 / HTTP: 200 / 期待HTTP: 200
+応答本文: {"loanID":1131,"returnDate":"2026-11-21T08:03:13.99634+09:00"}
+PASS curl終了コードとHTTPステータス
+
+[41] ページ分割用貸出 5/21
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'POST' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\41-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/borrowSupply' '--header' 'Content-Type: application/json' '--data-binary' '@C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\41-request.json'
+リクエスト本文 UTF-8: {"borrowerName":"curl_recheck_20261121_080303_9e7c64確認太郎","supplyID":1138}
+curl終了コード: 0 / HTTP: 201 / 期待HTTP: 201
+応答本文: {"loanID":1132,"borrowStartDate":"2026-11-21T08:03:14.128128+09:00","expectedReturnDate":"2026-12-05T08:03:14.128128+09:00"}
+PASS curl終了コードとHTTPステータス
+
+[42] ページ分割用返却 5/21
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'PUT' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\42-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/api/loans/1132/return'
+curl終了コード: 0 / HTTP: 200 / 期待HTTP: 200
+応答本文: {"loanID":1132,"returnDate":"2026-11-21T08:03:14.253452+09:00"}
+PASS curl終了コードとHTTPステータス
+
+[43] ページ分割用貸出 6/21
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'POST' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\43-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/borrowSupply' '--header' 'Content-Type: application/json' '--data-binary' '@C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\43-request.json'
+リクエスト本文 UTF-8: {"borrowerName":"curl_recheck_20261121_080303_9e7c64確認太郎","supplyID":1138}
+curl終了コード: 0 / HTTP: 201 / 期待HTTP: 201
+応答本文: {"loanID":1133,"borrowStartDate":"2026-11-21T08:03:14.399034+09:00","expectedReturnDate":"2026-12-05T08:03:14.399034+09:00"}
+PASS curl終了コードとHTTPステータス
+
+[44] ページ分割用返却 6/21
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'PUT' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\44-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/api/loans/1133/return'
+curl終了コード: 0 / HTTP: 200 / 期待HTTP: 200
+応答本文: {"loanID":1133,"returnDate":"2026-11-21T08:03:14.53027+09:00"}
+PASS curl終了コードとHTTPステータス
+
+[45] ページ分割用貸出 7/21
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'POST' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\45-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/borrowSupply' '--header' 'Content-Type: application/json' '--data-binary' '@C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\45-request.json'
+リクエスト本文 UTF-8: {"borrowerName":"curl_recheck_20261121_080303_9e7c64確認太郎","supplyID":1138}
+curl終了コード: 0 / HTTP: 201 / 期待HTTP: 201
+応答本文: {"loanID":1134,"borrowStartDate":"2026-11-21T08:03:14.724525+09:00","expectedReturnDate":"2026-12-05T08:03:14.724525+09:00"}
+PASS curl終了コードとHTTPステータス
+
+[46] ページ分割用返却 7/21
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'PUT' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\46-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/api/loans/1134/return'
+curl終了コード: 0 / HTTP: 200 / 期待HTTP: 200
+応答本文: {"loanID":1134,"returnDate":"2026-11-21T08:03:14.855595+09:00"}
+PASS curl終了コードとHTTPステータス
+
+[47] ページ分割用貸出 8/21
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'POST' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\47-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/borrowSupply' '--header' 'Content-Type: application/json' '--data-binary' '@C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\47-request.json'
+リクエスト本文 UTF-8: {"borrowerName":"curl_recheck_20261121_080303_9e7c64確認太郎","supplyID":1138}
+curl終了コード: 0 / HTTP: 201 / 期待HTTP: 201
+応答本文: {"loanID":1135,"borrowStartDate":"2026-11-21T08:03:14.964935+09:00","expectedReturnDate":"2026-12-05T08:03:14.964935+09:00"}
+PASS curl終了コードとHTTPステータス
+
+[48] ページ分割用返却 8/21
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'PUT' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\48-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/api/loans/1135/return'
+curl終了コード: 0 / HTTP: 200 / 期待HTTP: 200
+応答本文: {"loanID":1135,"returnDate":"2026-11-21T08:03:15.088812+09:00"}
+PASS curl終了コードとHTTPステータス
+
+[49] ページ分割用貸出 9/21
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'POST' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\49-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/borrowSupply' '--header' 'Content-Type: application/json' '--data-binary' '@C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\49-request.json'
+リクエスト本文 UTF-8: {"borrowerName":"curl_recheck_20261121_080303_9e7c64確認太郎","supplyID":1138}
+curl終了コード: 0 / HTTP: 201 / 期待HTTP: 201
+応答本文: {"loanID":1136,"borrowStartDate":"2026-11-21T08:03:15.250828+09:00","expectedReturnDate":"2026-12-05T08:03:15.250828+09:00"}
+PASS curl終了コードとHTTPステータス
+
+[50] ページ分割用返却 9/21
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'PUT' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\50-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/api/loans/1136/return'
+curl終了コード: 0 / HTTP: 200 / 期待HTTP: 200
+応答本文: {"loanID":1136,"returnDate":"2026-11-21T08:03:15.394261+09:00"}
+PASS curl終了コードとHTTPステータス
+
+[51] ページ分割用貸出 10/21
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'POST' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\51-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/borrowSupply' '--header' 'Content-Type: application/json' '--data-binary' '@C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\51-request.json'
+リクエスト本文 UTF-8: {"borrowerName":"curl_recheck_20261121_080303_9e7c64確認太郎","supplyID":1138}
+curl終了コード: 0 / HTTP: 201 / 期待HTTP: 201
+応答本文: {"loanID":1137,"borrowStartDate":"2026-11-21T08:03:15.515535+09:00","expectedReturnDate":"2026-12-05T08:03:15.515535+09:00"}
+PASS curl終了コードとHTTPステータス
+
+[52] ページ分割用返却 10/21
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'PUT' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\52-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/api/loans/1137/return'
+curl終了コード: 0 / HTTP: 200 / 期待HTTP: 200
+応答本文: {"loanID":1137,"returnDate":"2026-11-21T08:03:15.663449+09:00"}
+PASS curl終了コードとHTTPステータス
+
+[53] ページ分割用貸出 11/21
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'POST' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\53-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/borrowSupply' '--header' 'Content-Type: application/json' '--data-binary' '@C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\53-request.json'
+リクエスト本文 UTF-8: {"borrowerName":"curl_recheck_20261121_080303_9e7c64確認太郎","supplyID":1138}
+curl終了コード: 0 / HTTP: 201 / 期待HTTP: 201
+応答本文: {"loanID":1138,"borrowStartDate":"2026-11-21T08:03:15.812904+09:00","expectedReturnDate":"2026-12-05T08:03:15.812904+09:00"}
+PASS curl終了コードとHTTPステータス
+
+[54] ページ分割用返却 11/21
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'PUT' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\54-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/api/loans/1138/return'
+curl終了コード: 0 / HTTP: 200 / 期待HTTP: 200
+応答本文: {"loanID":1138,"returnDate":"2026-11-21T08:03:15.974066+09:00"}
+PASS curl終了コードとHTTPステータス
+
+[55] ページ分割用貸出 12/21
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'POST' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\55-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/borrowSupply' '--header' 'Content-Type: application/json' '--data-binary' '@C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\55-request.json'
+リクエスト本文 UTF-8: {"borrowerName":"curl_recheck_20261121_080303_9e7c64確認太郎","supplyID":1138}
+curl終了コード: 0 / HTTP: 201 / 期待HTTP: 201
+応答本文: {"loanID":1139,"borrowStartDate":"2026-11-21T08:03:16.198056+09:00","expectedReturnDate":"2026-12-05T08:03:16.198056+09:00"}
+PASS curl終了コードとHTTPステータス
+
+[56] ページ分割用返却 12/21
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'PUT' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\56-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/api/loans/1139/return'
+curl終了コード: 0 / HTTP: 200 / 期待HTTP: 200
+応答本文: {"loanID":1139,"returnDate":"2026-11-21T08:03:16.528624+09:00"}
+PASS curl終了コードとHTTPステータス
+
+[57] ページ分割用貸出 13/21
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'POST' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\57-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/borrowSupply' '--header' 'Content-Type: application/json' '--data-binary' '@C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\57-request.json'
+リクエスト本文 UTF-8: {"borrowerName":"curl_recheck_20261121_080303_9e7c64確認太郎","supplyID":1138}
+curl終了コード: 0 / HTTP: 201 / 期待HTTP: 201
+応答本文: {"loanID":1140,"borrowStartDate":"2026-11-21T08:03:16.639534+09:00","expectedReturnDate":"2026-12-05T08:03:16.639534+09:00"}
+PASS curl終了コードとHTTPステータス
+
+[58] ページ分割用返却 13/21
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'PUT' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\58-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/api/loans/1140/return'
+curl終了コード: 0 / HTTP: 200 / 期待HTTP: 200
+応答本文: {"loanID":1140,"returnDate":"2026-11-21T08:03:16.775615+09:00"}
+PASS curl終了コードとHTTPステータス
+
+[59] ページ分割用貸出 14/21
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'POST' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\59-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/borrowSupply' '--header' 'Content-Type: application/json' '--data-binary' '@C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\59-request.json'
+リクエスト本文 UTF-8: {"borrowerName":"curl_recheck_20261121_080303_9e7c64確認太郎","supplyID":1138}
+curl終了コード: 0 / HTTP: 201 / 期待HTTP: 201
+応答本文: {"loanID":1141,"borrowStartDate":"2026-11-21T08:03:17.143818+09:00","expectedReturnDate":"2026-12-05T08:03:17.143818+09:00"}
+PASS curl終了コードとHTTPステータス
+
+[60] ページ分割用返却 14/21
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'PUT' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\60-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/api/loans/1141/return'
+curl終了コード: 0 / HTTP: 200 / 期待HTTP: 200
+応答本文: {"loanID":1141,"returnDate":"2026-11-21T08:03:17.260925+09:00"}
+PASS curl終了コードとHTTPステータス
+
+[61] ページ分割用貸出 15/21
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'POST' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\61-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/borrowSupply' '--header' 'Content-Type: application/json' '--data-binary' '@C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\61-request.json'
+リクエスト本文 UTF-8: {"borrowerName":"curl_recheck_20261121_080303_9e7c64確認太郎","supplyID":1138}
+curl終了コード: 0 / HTTP: 201 / 期待HTTP: 201
+応答本文: {"loanID":1142,"borrowStartDate":"2026-11-21T08:03:17.39234+09:00","expectedReturnDate":"2026-12-05T08:03:17.39234+09:00"}
+PASS curl終了コードとHTTPステータス
+
+[62] ページ分割用返却 15/21
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'PUT' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\62-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/api/loans/1142/return'
+curl終了コード: 0 / HTTP: 200 / 期待HTTP: 200
+応答本文: {"loanID":1142,"returnDate":"2026-11-21T08:03:17.515499+09:00"}
+PASS curl終了コードとHTTPステータス
+
+[63] ページ分割用貸出 16/21
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'POST' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\63-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/borrowSupply' '--header' 'Content-Type: application/json' '--data-binary' '@C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\63-request.json'
+リクエスト本文 UTF-8: {"borrowerName":"curl_recheck_20261121_080303_9e7c64確認太郎","supplyID":1138}
+curl終了コード: 0 / HTTP: 201 / 期待HTTP: 201
+応答本文: {"loanID":1143,"borrowStartDate":"2026-11-21T08:03:17.662093+09:00","expectedReturnDate":"2026-12-05T08:03:17.662093+09:00"}
+PASS curl終了コードとHTTPステータス
+
+[64] ページ分割用返却 16/21
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'PUT' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\64-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/api/loans/1143/return'
+curl終了コード: 0 / HTTP: 200 / 期待HTTP: 200
+応答本文: {"loanID":1143,"returnDate":"2026-11-21T08:03:17.778033+09:00"}
+PASS curl終了コードとHTTPステータス
+
+[65] ページ分割用貸出 17/21
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'POST' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\65-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/borrowSupply' '--header' 'Content-Type: application/json' '--data-binary' '@C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\65-request.json'
+リクエスト本文 UTF-8: {"borrowerName":"curl_recheck_20261121_080303_9e7c64確認太郎","supplyID":1138}
+curl終了コード: 0 / HTTP: 201 / 期待HTTP: 201
+応答本文: {"loanID":1144,"borrowStartDate":"2026-11-21T08:03:17.914352+09:00","expectedReturnDate":"2026-12-05T08:03:17.914352+09:00"}
+PASS curl終了コードとHTTPステータス
+
+[66] ページ分割用返却 17/21
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'PUT' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\66-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/api/loans/1144/return'
+curl終了コード: 0 / HTTP: 200 / 期待HTTP: 200
+応答本文: {"loanID":1144,"returnDate":"2026-11-21T08:03:18.1221+09:00"}
+PASS curl終了コードとHTTPステータス
+
+[67] ページ分割用貸出 18/21
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'POST' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\67-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/borrowSupply' '--header' 'Content-Type: application/json' '--data-binary' '@C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\67-request.json'
+リクエスト本文 UTF-8: {"borrowerName":"curl_recheck_20261121_080303_9e7c64確認太郎","supplyID":1138}
+curl終了コード: 0 / HTTP: 201 / 期待HTTP: 201
+応答本文: {"loanID":1145,"borrowStartDate":"2026-11-21T08:03:18.260827+09:00","expectedReturnDate":"2026-12-05T08:03:18.260827+09:00"}
+PASS curl終了コードとHTTPステータス
+
+[68] ページ分割用返却 18/21
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'PUT' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\68-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/api/loans/1145/return'
+curl終了コード: 0 / HTTP: 200 / 期待HTTP: 200
+応答本文: {"loanID":1145,"returnDate":"2026-11-21T08:03:18.362343+09:00"}
+PASS curl終了コードとHTTPステータス
+
+[69] ページ分割用貸出 19/21
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'POST' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\69-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/borrowSupply' '--header' 'Content-Type: application/json' '--data-binary' '@C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\69-request.json'
+リクエスト本文 UTF-8: {"borrowerName":"curl_recheck_20261121_080303_9e7c64確認太郎","supplyID":1138}
+curl終了コード: 0 / HTTP: 201 / 期待HTTP: 201
+応答本文: {"loanID":1146,"borrowStartDate":"2026-11-21T08:03:18.540998+09:00","expectedReturnDate":"2026-12-05T08:03:18.540998+09:00"}
+PASS curl終了コードとHTTPステータス
+
+[70] ページ分割用返却 19/21
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'PUT' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\70-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/api/loans/1146/return'
+curl終了コード: 0 / HTTP: 200 / 期待HTTP: 200
+応答本文: {"loanID":1146,"returnDate":"2026-11-21T08:03:18.683994+09:00"}
+PASS curl終了コードとHTTPステータス
+
+[71] ページ分割用貸出 20/21
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'POST' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\71-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/borrowSupply' '--header' 'Content-Type: application/json' '--data-binary' '@C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\71-request.json'
+リクエスト本文 UTF-8: {"borrowerName":"curl_recheck_20261121_080303_9e7c64確認太郎","supplyID":1138}
+curl終了コード: 0 / HTTP: 201 / 期待HTTP: 201
+応答本文: {"loanID":1147,"borrowStartDate":"2026-11-21T08:03:18.805432+09:00","expectedReturnDate":"2026-12-05T08:03:18.805432+09:00"}
+PASS curl終了コードとHTTPステータス
+
+[72] ページ分割用返却 20/21
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'PUT' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\72-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/api/loans/1147/return'
+curl終了コード: 0 / HTTP: 200 / 期待HTTP: 200
+応答本文: {"loanID":1147,"returnDate":"2026-11-21T08:03:18.916055+09:00"}
+PASS curl終了コードとHTTPステータス
+
+[73] ページ分割用貸出 21/21
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'POST' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\73-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/borrowSupply' '--header' 'Content-Type: application/json' '--data-binary' '@C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\73-request.json'
+リクエスト本文 UTF-8: {"borrowerName":"curl_recheck_20261121_080303_9e7c64確認太郎","supplyID":1138}
+curl終了コード: 0 / HTTP: 201 / 期待HTTP: 201
+応答本文: {"loanID":1148,"borrowStartDate":"2026-11-21T08:03:19.0349+09:00","expectedReturnDate":"2026-12-05T08:03:19.0349+09:00"}
+PASS curl終了コードとHTTPステータス
+
+[74] ページ分割用返却 21/21
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'PUT' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\74-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/api/loans/1148/return'
+curl終了コード: 0 / HTTP: 200 / 期待HTTP: 200
+応答本文: {"loanID":1148,"returnDate":"2026-11-21T08:03:19.148195+09:00"}
+PASS curl終了コードとHTTPステータス
+
+[75] 履歴1ページ目・21件中20件
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'GET' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\75-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/rentalLog' '--get' '--data-urlencode' 'page=1' '--data-urlencode' 'status=RETURNED' '--data-urlencode' 'supplyID=1138'
+curl終了コード: 0 / HTTP: 200 / 期待HTTP: 200
+応答本文: {"items":[{"loanID":1127,"supplyId":1138,"supplyName":"curl_recheck_20261121_080303_9e7c64-Edited-Final","borrowerName":"curl_recheck_20261121_080303_9e7c64確認太郎","borrow_at":"2026-11-21T08:03:10.624243+09:00","status":"RETURNED","return_at":"2026-11-21T08:03:11.823755+09:00"},{"loanID":1129,"supplyId":1138,"supplyName":"curl_recheck_20261121_080303_9e7c64-Edited-Final","borrowerName":"curl_recheck_20261121_080303_9e7c64確認太郎","borrow_at":"2026-11-21T08:03:12.951266+09:00","status":"RETURNED","return_at":"2026-11-21T08:03:13.390652+09:00"},{"loanID":1130,"supplyId":1138,"supplyName":"curl_recheck_20261121_080303_9e7c64-Edited-Final","borrowerName":"curl_recheck_20261121_080303_9e7c64確認太郎","borrow_at":"2026-11-21T08:03:13.616199+09:00","status":"RETURNED","return_at":"2026-11-21T08:03:13.738777+09:00"},{"loanID":1131,"supplyId":1138,"supplyName":"curl_recheck_20261121_080303_9e7c64-Edited-Final","borrowerName":"curl_recheck_20261121_080303_9e7c64確認太郎","borrow_at":"2026-11-21T08:03:13.874195+09:00","status":"RETURNED","return_at":"2026-11-21T08:03:13.99634+09:00"},{"loanID":1132,"supplyId":1138,"supplyName":"curl_recheck_20261121_080303_9e7c64-Edited-Final","borrowerName":"curl_recheck_20261121_080303_9e7c64確認太郎","borrow_at":"2026-11-21T08:03:14.128128+09:00","status":"RETURNED","return_at":"2026-11-21T08:03:14.253452+09:00"},{"loanID":1133,"supplyId":1138,"supplyName":"curl_recheck_20261121_080303_9e7c64-Edited-Final","borrowerName":"curl_recheck_20261121_080303_9e7c64確認太郎","borrow_at":"2026-11-21T08:03:14.399034+09:00","status":"RETURNED","return_at":"2026-11-21T08:03:14.53027+09:00"},{"loanID":1134,"supplyId":1138,"supplyName":"curl_recheck_20261121_080303_9e7c64-Edited-Final","borrowerName":"curl_recheck_20261121_080303_9e7c64確認太郎","borrow_at":"2026-11-21T08:03:14.724525+09:00","status":"RETURNED","return_at":"2026-11-21T08:03:14.855595+09:00"},{"loanID":1135,"supplyId":1138,"supplyName":"curl_recheck_20261121_080303_9e7c64-Edited-Final","borrowerName":"curl_recheck_20261121_080303_9e7c64確認太郎","borrow_at":"2026-11-21T08:03:14.964935+09:00","status":"RETURNED","return_at":"2026-11-21T08:03:15.088812+09:00"},{"loanID":1136,"supplyId":1138,"supplyName":"curl_recheck_20261121_080303_9e7c64-Edited-Final","borrowerName":"curl_recheck_20261121_080303_9e7c64確認太郎","borrow_at":"2026-11-21T08:03:15.250828+09:00","status":"RETURNED","return_at":"2026-11-21T08:03:15.394261+09:00"},{"loanID":1137,"supplyId":1138,"supplyName":"curl_recheck_20261121_080303_9e7c64-Edited-Final","borrowerName":"curl_recheck_20261121_080303_9e7c64確認太郎","borrow_at":"2026-11-21T08:03:15.515535+09:00","status":"RETURNED","return_at":"2026-11-21T08:03:15.663449+09:00"},{"loanID":1138,"supplyId":1138,"supplyName":"curl_recheck_20261121_080303_9e7c64-Edited-Final","borrowerName":"curl_recheck_20261121_080303_9e7c64確認太郎","borrow_at":"2026-11-21T08:03:15.812904+09:00","status":"RETURNED","return_at":"2026-11-21T08:03:15.974066+09:00"},{"loanID":1139,"supplyId":1138,"supplyName":"curl_recheck_20261121_080303_9e7c64-Edited-Final","borrowerName":"curl_recheck_20261121_080303_9e7c64確認太郎","borrow_at":"2026-11-21T08:03:16.198056+09:00","status":"RETURNED","return_at":"2026-11-21T08:03:16.528624+09:00"},{"loanID":1140,"supplyId":1138,"supplyName":"curl_recheck_20261121_080303_9e7c64-Edited-Final","borrowerName":"curl_recheck_20261121_080303_9e7c64確認太郎","borrow_at":"2026-11-21T08:03:16.639534+09:00","status":"RETURNED","return_at":"2026-11-21T08:03:16.775615+09:00"},{"loanID":1141,"supplyId":1138,"supplyName":"curl_recheck_20261121_080303_9e7c64-Edited-Final","borrowerName":"curl_recheck_20261121_080303_9e7c64確認太郎","borrow_at":"2026-11-21T08:03:17.143818+09:00","status":"RETURNED","return_at":"2026-11-21T08:03:17.260925+09:00"},{"loanID":1142,"supplyId":1138,"supplyName":"curl_recheck_20261121_080303_9e7c64-Edited-Final","borrowerName":"curl_recheck_20261121_080303_9e7c64確認太郎","borrow_at":"2026-11-21T08:03:17.39234+09:00","status":"RETURNED","return_at":"2026-11-21T08:03:17.515499+09:00"},{"loanID":1143,"supplyId":1138,"supplyName":"curl_recheck_20261121_080303_9e7c64-Edited-Final","borrowerName":"curl_recheck_20261121_080303_9e7c64確認太郎","borrow_at":"2026-11-21T08:03:17.662093+09:00","status":"RETURNED","return_at":"2026-11-21T08:03:17.778033+09:00"},{"loanID":1144,"supplyId":1138,"supplyName":"curl_recheck_20261121_080303_9e7c64-Edited-Final","borrowerName":"curl_recheck_20261121_080303_9e7c64確認太郎","borrow_at":"2026-11-21T08:03:17.914352+09:00","status":"RETURNED","return_at":"2026-11-21T08:03:18.1221+09:00"},{"loanID":1145,"supplyId":1138,"supplyName":"curl_recheck_20261121_080303_9e7c64-Edited-Final","borrowerName":"curl_recheck_20261121_080303_9e7c64確認太郎","borrow_at":"2026-11-21T08:03:18.260827+09:00","status":"RETURNED","return_at":"2026-11-21T08:03:18.362343+09:00"},{"loanID":1146,"supplyId":1138,"supplyName":"curl_recheck_20261121_080303_9e7c64-Edited-Final","borrowerName":"curl_recheck_20261121_080303_9e7c64確認太郎","borrow_at":"2026-11-21T08:03:18.540998+09:00","status":"RETURNED","return_at":"2026-11-21T08:03:18.683994+09:00"},{"loanID":1147,"supplyId":1138,"supplyName":"curl_recheck_20261121_080303_9e7c64-Edited-Final","borrowerName":"curl_recheck_20261121_080303_9e7c64確認太郎","borrow_at":"2026-11-21T08:03:18.805432+09:00","status":"RETURNED","return_at":"2026-11-21T08:03:18.916055+09:00"}],"hasNext":true}
+PASS curl終了コードとHTTPステータス
+
+[76] 履歴2ページ目・残り1件
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'GET' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\76-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/rentalLog' '--get' '--data-urlencode' 'page=2' '--data-urlencode' 'status=RETURNED' '--data-urlencode' 'supplyID=1138'
+curl終了コード: 0 / HTTP: 200 / 期待HTTP: 200
+応答本文: {"items":[{"loanID":1148,"supplyId":1138,"supplyName":"curl_recheck_20261121_080303_9e7c64-Edited-Final","borrowerName":"curl_recheck_20261121_080303_9e7c64確認太郎","borrow_at":"2026-11-21T08:03:19.0349+09:00","status":"RETURNED","return_at":"2026-11-21T08:03:19.148195+09:00"}],"hasNext":false}
+PASS curl終了コードとHTTPステータス
+
+[77] 範囲外ページ
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'GET' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\77-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/rentalLog' '--get' '--data-urlencode' 'page=99' '--data-urlencode' 'supplyID=1138'
+curl終了コード: 0 / HTTP: 200 / 期待HTTP: 200
+応答本文: {"items":[],"hasNext":false}
+PASS curl終了コードとHTTPステータス
+PASS 20件固定・hasNext・範囲外
+PASS 貸出日時昇順とページ間の重複・欠落なし
+PASS 過去履歴も現在名を表示
+PASS 二重返却で返却日時を上書きしない
+
+[78] 返却日範囲検索
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'GET' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\78-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/rentalLog' '--get' '--data-urlencode' 'returnedFrom=2026-11-21' '--data-urlencode' 'returnedTo=2026-11-21' '--data-urlencode' 'status=RETURNED' '--data-urlencode' 'supplyID=1138'
+curl終了コード: 0 / HTTP: 200 / 期待HTTP: 200
+応答本文: {"items":[{"loanID":1127,"supplyId":1138,"supplyName":"curl_recheck_20261121_080303_9e7c64-Edited-Final","borrowerName":"curl_recheck_20261121_080303_9e7c64確認太郎","borrow_at":"2026-11-21T08:03:10.624243+09:00","status":"RETURNED","return_at":"2026-11-21T08:03:11.823755+09:00"},{"loanID":1129,"supplyId":1138,"supplyName":"curl_recheck_20261121_080303_9e7c64-Edited-Final","borrowerName":"curl_recheck_20261121_080303_9e7c64確認太郎","borrow_at":"2026-11-21T08:03:12.951266+09:00","status":"RETURNED","return_at":"2026-11-21T08:03:13.390652+09:00"},{"loanID":1130,"supplyId":1138,"supplyName":"curl_recheck_20261121_080303_9e7c64-Edited-Final","borrowerName":"curl_recheck_20261121_080303_9e7c64確認太郎","borrow_at":"2026-11-21T08:03:13.616199+09:00","status":"RETURNED","return_at":"2026-11-21T08:03:13.738777+09:00"},{"loanID":1131,"supplyId":1138,"supplyName":"curl_recheck_20261121_080303_9e7c64-Edited-Final","borrowerName":"curl_recheck_20261121_080303_9e7c64確認太郎","borrow_at":"2026-11-21T08:03:13.874195+09:00","status":"RETURNED","return_at":"2026-11-21T08:03:13.99634+09:00"},{"loanID":1132,"supplyId":1138,"supplyName":"curl_recheck_20261121_080303_9e7c64-Edited-Final","borrowerName":"curl_recheck_20261121_080303_9e7c64確認太郎","borrow_at":"2026-11-21T08:03:14.128128+09:00","status":"RETURNED","return_at":"2026-11-21T08:03:14.253452+09:00"},{"loanID":1133,"supplyId":1138,"supplyName":"curl_recheck_20261121_080303_9e7c64-Edited-Final","borrowerName":"curl_recheck_20261121_080303_9e7c64確認太郎","borrow_at":"2026-11-21T08:03:14.399034+09:00","status":"RETURNED","return_at":"2026-11-21T08:03:14.53027+09:00"},{"loanID":1134,"supplyId":1138,"supplyName":"curl_recheck_20261121_080303_9e7c64-Edited-Final","borrowerName":"curl_recheck_20261121_080303_9e7c64確認太郎","borrow_at":"2026-11-21T08:03:14.724525+09:00","status":"RETURNED","return_at":"2026-11-21T08:03:14.855595+09:00"},{"loanID":1135,"supplyId":1138,"supplyName":"curl_recheck_20261121_080303_9e7c64-Edited-Final","borrowerName":"curl_recheck_20261121_080303_9e7c64確認太郎","borrow_at":"2026-11-21T08:03:14.964935+09:00","status":"RETURNED","return_at":"2026-11-21T08:03:15.088812+09:00"},{"loanID":1136,"supplyId":1138,"supplyName":"curl_recheck_20261121_080303_9e7c64-Edited-Final","borrowerName":"curl_recheck_20261121_080303_9e7c64確認太郎","borrow_at":"2026-11-21T08:03:15.250828+09:00","status":"RETURNED","return_at":"2026-11-21T08:03:15.394261+09:00"},{"loanID":1137,"supplyId":1138,"supplyName":"curl_recheck_20261121_080303_9e7c64-Edited-Final","borrowerName":"curl_recheck_20261121_080303_9e7c64確認太郎","borrow_at":"2026-11-21T08:03:15.515535+09:00","status":"RETURNED","return_at":"2026-11-21T08:03:15.663449+09:00"},{"loanID":1138,"supplyId":1138,"supplyName":"curl_recheck_20261121_080303_9e7c64-Edited-Final","borrowerName":"curl_recheck_20261121_080303_9e7c64確認太郎","borrow_at":"2026-11-21T08:03:15.812904+09:00","status":"RETURNED","return_at":"2026-11-21T08:03:15.974066+09:00"},{"loanID":1139,"supplyId":1138,"supplyName":"curl_recheck_20261121_080303_9e7c64-Edited-Final","borrowerName":"curl_recheck_20261121_080303_9e7c64確認太郎","borrow_at":"2026-11-21T08:03:16.198056+09:00","status":"RETURNED","return_at":"2026-11-21T08:03:16.528624+09:00"},{"loanID":1140,"supplyId":1138,"supplyName":"curl_recheck_20261121_080303_9e7c64-Edited-Final","borrowerName":"curl_recheck_20261121_080303_9e7c64確認太郎","borrow_at":"2026-11-21T08:03:16.639534+09:00","status":"RETURNED","return_at":"2026-11-21T08:03:16.775615+09:00"},{"loanID":1141,"supplyId":1138,"supplyName":"curl_recheck_20261121_080303_9e7c64-Edited-Final","borrowerName":"curl_recheck_20261121_080303_9e7c64確認太郎","borrow_at":"2026-11-21T08:03:17.143818+09:00","status":"RETURNED","return_at":"2026-11-21T08:03:17.260925+09:00"},{"loanID":1142,"supplyId":1138,"supplyName":"curl_recheck_20261121_080303_9e7c64-Edited-Final","borrowerName":"curl_recheck_20261121_080303_9e7c64確認太郎","borrow_at":"2026-11-21T08:03:17.39234+09:00","status":"RETURNED","return_at":"2026-11-21T08:03:17.515499+09:00"},{"loanID":1143,"supplyId":1138,"supplyName":"curl_recheck_20261121_080303_9e7c64-Edited-Final","borrowerName":"curl_recheck_20261121_080303_9e7c64確認太郎","borrow_at":"2026-11-21T08:03:17.662093+09:00","status":"RETURNED","return_at":"2026-11-21T08:03:17.778033+09:00"},{"loanID":1144,"supplyId":1138,"supplyName":"curl_recheck_20261121_080303_9e7c64-Edited-Final","borrowerName":"curl_recheck_20261121_080303_9e7c64確認太郎","borrow_at":"2026-11-21T08:03:17.914352+09:00","status":"RETURNED","return_at":"2026-11-21T08:03:18.1221+09:00"},{"loanID":1145,"supplyId":1138,"supplyName":"curl_recheck_20261121_080303_9e7c64-Edited-Final","borrowerName":"curl_recheck_20261121_080303_9e7c64確認太郎","borrow_at":"2026-11-21T08:03:18.260827+09:00","status":"RETURNED","return_at":"2026-11-21T08:03:18.362343+09:00"},{"loanID":1146,"supplyId":1138,"supplyName":"curl_recheck_20261121_080303_9e7c64-Edited-Final","borrowerName":"curl_recheck_20261121_080303_9e7c64確認太郎","borrow_at":"2026-11-21T08:03:18.540998+09:00","status":"RETURNED","return_at":"2026-11-21T08:03:18.683994+09:00"},{"loanID":1147,"supplyId":1138,"supplyName":"curl_recheck_20261121_080303_9e7c64-Edited-Final","borrowerName":"curl_recheck_20261121_080303_9e7c64確認太郎","borrow_at":"2026-11-21T08:03:18.805432+09:00","status":"RETURNED","return_at":"2026-11-21T08:03:18.916055+09:00"}],"hasNext":true}
+PASS curl終了コードとHTTPステータス
+PASS 返却日範囲に当日を含む
+
+[79] 返却後のUNRETURNED検索
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'GET' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\79-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/rentalLog' '--get' '--data-urlencode' 'status=UNRETURNED' '--data-urlencode' 'supplyID=1138'
+curl終了コード: 0 / HTTP: 200 / 期待HTTP: 200
+応答本文: {"items":[],"hasNext":false}
+PASS curl終了コードとHTTPステータス
+PASS 返却済みを未返却検索から除外
+
+[80] AND条件不一致
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'GET' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\80-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/rentalLog' '--get' '--data-urlencode' 'borrowerName=一致しない人' '--data-urlencode' 'supplyID=1138'
+curl終了コード: 0 / HTTP: 200 / 期待HTTP: 200
+応答本文: {"items":[],"hasNext":false}
+PASS curl終了コードとHTTPステータス
+PASS 不一致条件は0件
+
+[81] 履歴の状態不正
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'GET' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\81-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/rentalLog' '--get' '--data-urlencode' 'status=invalid'
+curl終了コード: 0 / HTTP: 400 / 期待HTTP: 400
+応答本文: {"code":"BAD_REQUEST","message":"履歴の状態指定が不正です"}
+PASS curl終了コードとHTTPステータス
+PASS 状態入力検証
+
+[82] 実在しない日付
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'GET' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\82-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/rentalLog' '--get' '--data-urlencode' 'borrowedFrom=2026-02-29'
+curl終了コード: 0 / HTTP: 400 / 期待HTTP: 400
+応答本文: {"code":"BAD_REQUEST","message":"日付はYYYY-MM-DD形式の実在する日付を指定してください"}
+PASS curl終了コードとHTTPステータス
+PASS 日付入力検証
+
+[83] 日付範囲逆転
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'GET' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\83-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/rentalLog' '--get' '--data-urlencode' 'returnedFrom=2026-11-22' '--data-urlencode' 'returnedTo=2026-11-21'
+curl終了コード: 0 / HTTP: 400 / 期待HTTP: 400
+応答本文: {"code":"BAD_REQUEST","message":"日付範囲の開始日は終了日以前を指定してください"}
+PASS curl終了コードとHTTPステータス
+PASS 日付相関制約
+
+[84] ページ0
+curl.exe '--silent' '--show-error' '--max-time' '30' '--request' 'GET' '--output' 'C:\Users\ateng\AppData\Local\Temp\myapp-curl-e420894c8ca9419d8dd651543863e0bb\84-response.json' '--write-out' '%{http_code}' '--url' 'http://localhost:18080/rentalLog' '--get' '--data-urlencode' 'page=0'
+curl終了コード: 0 / HTTP: 400 / 期待HTTP: 400
+応答本文: {"code":"BAD_REQUEST","message":"ページ番号は1以上を指定してください"}
+PASS curl終了コードとHTTPステータス
+PASS ページ番号入力検証
+
+テストデータ後片付け（前回承認済みの方法）
+作成カテゴリID: 482
+作成備品ID: 1138,1139
+作成貸出ID: 1127,1129,1130,1131,1132,1133,1134,1135,1136,1137,1138,1139,1140,1141,1142,1143,1144,1145,1146,1147,1148
+後片付けSQL: BEGIN; DELETE FROM rental_log WHERE supply_id IN (1138,1139); DELETE FROM supply WHERE supply_id IN (1138,1139); DELETE FROM category WHERE category_id IN (482); COMMIT;
+BEGIN
+DELETE 21
+DELETE 2
+DELETE 1
+COMMIT
+PASS 対象ID限定の削除
+残存件数確認SQL: SELECT (SELECT count(*) FROM rental_log WHERE supply_id IN (1138,1139)), (SELECT count(*) FROM supply WHERE supply_id IN (1138,1139)), (SELECT count(*) FROM category WHERE category_id IN (482))
+残存件数: 0|0|0
+PASS テストデータ残存0件
+
+未実施: 同時要求の競合、期限到達前後・OVERDUE実データ、障害注入によるロールバック。二重操作は順次リクエストで確認。
+API起動前のHTTP=000接続確認はAPIテストの集計に含めない。自動採番値は今回のデータ作成で進んでいる。
+実行終了: 2026-11-21T08:03:22.6976783+09:00
+curlリクエスト数: 84 / 検証数: 130 / 失敗数: 0
+
+後処理: 今回起動した検証用バックエンド（PID 18992）を停止。ユーザー起動済みのPostgreSQLコンテナは稼働状態。

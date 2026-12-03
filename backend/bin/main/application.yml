@@ -1,0 +1,16 @@
+server:
+  port: 8080
+spring:
+  jackson:
+    deserialization:
+      accept-float-as-int: false
+  datasource:
+    url: jdbc:postgresql://localhost:5432/app
+    username: app
+    password: app
+  flyway:
+    enabled: true          # テーブルは Flyway で作る
+mybatis:
+  mapper-locations: classpath*:mapper/*.xml
+  configuration:
+    map-underscore-to-camel-case: true   # item_name → itemName

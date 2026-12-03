@@ -1,0 +1,107 @@
+静的レビュー指摘3点の再現確認・修正報告
+確認日：2026年11月24日（日本時間）
+
+1. 同名カテゴリエラー後の選択肢更新
+再現：登録画面を開いた後に別の操作でカテゴリを追加し、開いたままの画面から
+同名カテゴリで登録した。APIは409を返すが、修正前は選択肢に追加カテゴリがなかった。
+修正：supply-form.jsでCATEGORY_ALREADY_EXISTSを受けた場合にカテゴリ一覧だけを再取得。
+備品名・新カテゴリ名・指定方法・既存カテゴリの選択値を維持する。
+自動でカテゴリ指定方法を切り替えず、利用者が既存カテゴリを選び直せるようにした。
+再取得失敗時はエラーと「情報を再取得」ボタンを表示し、登録要求は自動再送しない。
+
+2. 登録・編集・貸出画面の履歴キャッシュ復元
+再現：修正前ソースを使った検証専用画面で、別画面へ移動中にカテゴリ・備品名・
+貸出状態を変更し、ブラウザの履歴を戻した。元のdocumentが復元され、
+pageshow.persisted=trueであることを確認。修正前は古い選択肢・名前・貸出状態が残った。
+修正：supply-form.jsへpageshowの処理を追加し、persisted=trueならloadPage()で再取得。
+送信中は重ねて実行しない。登録画面の入力とカテゴリ選択を維持する。
+編集画面は最新の備品情報、貸出画面は最新の貸出状態を表示する。
+登録済み状態は解除せず、復元をきっかけにPOST/PUTを自動送信しない。
+
+3. 主要JavaScriptの型チェック
+再現：修正前のtsc --listFilesOnlyにはNext.jsのTSXが含まれていたが、
+public/jsの主要画面処理は含まれていなかった。
+修正：Next.jsの既存tsconfig.jsonは変更せず、tsconfig.scripts.jsonを追加。
+checkJs=trueでpublic/js/**/*.jsとAPI型定義を検証し、npm run typecheckから両設定を実行。
+DOM要素とAPI応答にJSDocの型情報を付与。画面は従来のHTML・JavaScriptのまま動く。
+JavaScript専用設定はstrict=falseで、既存Next.js側のstrict=trueは維持している。
+完全なstrict TypeScriptへの移行や暗黙anyの全面排除は今回行っていない。
+検出確認として一時的にsupply.supplyIDという誤ったプロパティ参照を追加したところ、
+通常のnpm run typecheckがTS2551で失敗し、正しいsupplyIdを案内した。
+一時コードを削除後、通常コマンドが成功することを確認した。
+@ts-ignore、@ts-nocheckによる回避は追加していない。
+
+変更したファイル
+・frontend/public/js/supply-form.js
+  重複時のカテゴリ再取得、履歴キャッシュ復元時の再取得、DOM型情報。
+・frontend/public/js/api.js
+  API応答・検索条件とfetch設定の型情報。HTTPの入出力やURLは変更なし。
+・frontend/public/js/supplies.js
+  DOM要素と備品データの型情報。既存業務動作は維持。
+・frontend/public/js/history.js
+  DOM要素と履歴データの型情報。既存業務動作は維持。
+・frontend/public/js/contracts.d.ts（新規）
+  既存APIのカテゴリ・備品・履歴・更新結果の型定義。
+・frontend/tsconfig.scripts.json（新規）
+  画面JavaScript専用の型チェック設定。
+・frontend/package.json
+  typecheckでNext.js側と画面JavaScript側の両方を検証。
+・frontend/tests/supply-form.test.mjs（新規）
+  重複時の再取得・入力維持・再取得失敗と再試行、各画面の復元、二重送信抑止の6ケース。
+・docs/frontend-review-fixes-2026-11-24.txt（本書）
+バックエンド・DDL・依存ライブラリ・既存tsconfig.jsonは変更していない。
+ラムダ式・アロー関数は追加していない。
+
+実施したテストと結果
+・修正前：追加した回帰テスト6件が失敗し、再取得・復元処理の不足を確認。
+・修正後：frontendで npm.cmd test → 49件成功、失敗・スキップ0件。
+・frontendで node.exe --check public/js/supply-form.js → 成功。
+・frontendで npm.cmd run typecheck → 両設定とも成功。
+・画面JS専用設定のtsc --listFilesOnlyで本番用JavaScript全7ファイルを確認。
+・一時的な型誤りの検出 → 意図したTS2551を確認し、一時コード削除後に成功。
+・Chrome実ブラウザ、実API、実DBによる修正後の確認12項目すべて成功：
+  1) 同名カテゴリ409後に最新カテゴリが選択肢へ追加される。
+  2) 重複時の備品名・新カテゴリ名・指定方法を維持する。
+  3) 登録画面で実際の履歴キャッシュ復元を確認。
+  4) 登録画面の復元後に新カテゴリを取得する。
+  5) 復元時に登録入力を維持する。
+  6) 貸出画面で実際の履歴キャッシュ復元を確認。
+  7) 貸出中への変化を表示し、貸出申請を無効にする。
+  8) 編集画面で実際の履歴キャッシュ復元を確認。
+  9) 編集画面で変更後の備品名を表示する。
+ 10) 登録完了画面でも実際の履歴キャッシュ復元を確認。
+ 11) 登録済み状態を保ち、再送信ボタンを無効にする。
+ 12) 復元による自動登録がなく、登録結果は1件だけである。
+
+ブラウザ検証方法
+Chromeを専用一時プロファイルでheadless起動し、DevTools Protocolで実画面を操作。
+http://localhost:5500からhttp://localhost:8080へ接続。通信モックやCORS無効化は不使用。
+Page.navigateToHistoryEntryで履歴を戻し、元documentの保持とpageshow.persisted=trueを確認。
+初回の検証ではナビゲーション完了待ちが不足したため、復元確認に失敗した。
+待機条件をURL・元document・persistedイベントで確定し、保存した修正前ソースと
+修正後ソースで再検証して差を確認した。一時の旧版画面と型誤りコードは削除済み。
+
+テストデータ
+固有識別子：rf_before_831da62ea6_、rf_before_a08ee07ed5_、rf_after_00e752d4e2_
+今回取得したIDのみを指定し、貸出履歴→備品→カテゴリの順で削除。
+貸出ID：1178、1179、1180（3件）
+備品ID：1152～1158（7件）
+カテゴリID：489、491、492、494、495、497（6件）
+DELETE結果は3/7/6件、削除後の該当ID残存件数は0/0/0。
+既存データは初期化・削除していない。自動採番値は進んでいる。
+
+起動方法
+ルート：docker compose up -d
+backend：.\gradlew.bat bootRun
+frontend：npm.cmd run dev
+ブラウザ：http://localhost:5500/index.html
+APIベースURL・CORS・ポート設定は変更していない。
+
+未実施・残存リスク
+・Chrome以外のブラウザ、スマートフォン実機、production buildは未実施。
+・カテゴリ再取得そのものの通信失敗は回帰テストで確認し、実ブラウザでの回線遮断は未実施。
+・バックエンドを変更していないため、バックエンド全件テストは再実行していない。
+・編集画面のキャッシュ復元では最新の保存済み値を読み直すため、未保存の編集内容は置き換わる。
+・本件3点に関する未解決の不具合はない。
+
+終了状態：検証用API・フロントエンド・Chromeは停止。一時の旧版画面・型誤りコードを削除済み。Docker DBは起動状態を維持。利用時は上記の起動手順を実行してください。

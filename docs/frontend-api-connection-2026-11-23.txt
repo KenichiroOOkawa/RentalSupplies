@@ -1,0 +1,106 @@
+﻿カテゴリ取得・備品一覧／検索 API接続報告
+2026-11-23（日本時間）
+
+変更ファイル
+- frontend/public/index.html：検索フォーム、カテゴリ、件数、一覧、通信中／0件／エラー表示をAPI接続。
+- frontend/public/styles.css：エラー、0件、hidden属性の表示を追加。
+- frontend/public/js/config.js（新規）：API_BASE_URLを一か所で設定。
+- frontend/public/js/api.js（新規）：fetch、条件のエンコード、10秒タイムアウト、HTTP／通信エラー処理。
+- frontend/public/js/supplies.js（新規）：初期取得、検索、クリア、カテゴリ再取得、表の安全な描画。
+- frontend/package.json：dev/startをlocalhost:5500に指定。ES Modulesとtestコマンドを設定。
+- frontend/tests/api.test.mjs（新規）：通信処理の単体テスト。
+- backend/src/main/java/com/example/app/config/WebConfig.java（新規）：CORSを一か所に設定。
+- backend/src/main/resources/application.yml：server.port=8080を明記。
+- backend/src/test/java/com/example/app/config/WebConfigTests.java（新規）：CORSテスト。
+- docs/frontend-api-connection-2026-11-23.txt：この報告書。
+
+資料・現在の実装との照合
+AGENTS.md、frontend/AGENTS.md、docs/requirements.md、docs/API一覧表.xlsx、HTML、Controller、Service、DTO、Mapper XMLを確認した。
+既存のJavaScript／通信処理はなかったため、小さなES Modulesとして追加。新規ライブラリは追加していない。
+- カテゴリ取得：GET /api/categories（API一覧E5、API詳細E13）。
+  categoryIdをoptionの値、categoryNameを表示名に使う。応答は既存実装のオブジェクト配列。
+- 初期一覧・検索：GET /searchSupply（API詳細D31:G41）。初期表示は条件なし。
+  supply-name -> supplyName、name-match -> nameMatch（partial／exact）、category -> categoryID。
+  空文字列の条件はURLから省略。文字の正規化・前後空白除去・特殊文字の判定は既存バックエンドで処理。
+  supplyId、supplyName、categoryName、status、dueAt、overdueを表示し、APIの並び順を維持する。
+  AVAILABLEは在庫あり、ON_LOANは貸出中、ON_LOANかつoverdue=trueは期限切れ。日時は日本時間で整形。
+- 表記差：API一覧F8はcategoryId、API詳細D33はcategoryID。
+  SupplyController.searchは以前承認済みの方針どおり両方を受け付ける。今回はAPI詳細のcategoryIDだけを送る。
+  今回の対象範囲で、追加確認が必要な業務仕様の相違はない。
+
+起動設定・起動方法（PowerShell、プロジェクトルートmyappから）
+1. DBを起動する。
+   docker compose up -d
+   docker compose exec -T db pg_isready -U app -d app
+2. 別のターミナルでAPIを起動する。
+   cd backend
+   .\gradlew.bat bootRun
+   起動完了ログ（Started RentalSuppliesApplication、ポート8080）を待つ。
+3. 別のターミナルで画面を起動する。
+   cd frontend
+   npm.cmd run dev
+4. ブラウザで http://localhost:5500/index.html を開く。
+   HTMLのダブルクリックによるfile://表示ではなく、HTTP経由で開く。
+   http://127.0.0.1:5500は別オリジンなので、必ずlocalhostを使う。
+停止は各起動コンソールでCtrl+C。
+画面のAPI接続先はfrontend/public/js/config.jsのAPI_BASE_URL（http://localhost:8080）で変更する。
+以前のnext devはポート未指定（通常3000）だったため、dev/startを5500へ変更した。
+APIの既定8080は設定ファイルでも明記した。実待受5500/8080と、ブラウザのorigin=http://localhost:5500を確認済み。
+
+CORS
+WebConfigのみで設定。既存の@CrossOrigin／CorsFilter／他のCORS設定はなく、重複はない。
+- 許可オリジン：http://localhost:5500
+- 許可メソッド：GET, POST, PUT, OPTIONS
+- 許可リクエストヘッダー：Accept, Content-Type
+- プリフライト有効期間：3600秒
+認証情報付き通信を有効化する設定は追加していない。画面のfetchもcredentials: "omit"。
+Access-Control-Allow-Credentialsがないことをテストした。
+実HTTPのOPTIONSでも200と、指定オリジン・PUT・content-typeの許可を確認した。
+確認コマンド：
+  curl.exe -i -X OPTIONS -H "Origin: http://localhost:5500" -H "Access-Control-Request-Method: PUT" -H "Access-Control-Request-Headers: content-type" http://localhost:8080/modifySupply
+
+テスト・確認結果
+成功：frontendで npm.cmd test（7件、失敗0件）。URL生成・エンコード・空条件省略・認証情報なし・0件・各種エラー処理。
+成功：frontendで npm.cmd run typecheck。
+成功：node.exe --check frontend/public/js/supplies.js。
+成功：backendで .\gradlew.bat --no-daemon test --tests 'com.example.app.config.WebConfigTests' bootJar。
+      CORSテスト8件、失敗0件。JAR作成成功。GET、JSONのPOST/PUTプリフライト、別オリジンと未許可ヘッダーの拒否を確認。
+
+Chrome実ブラウザ（ヘッドレス）での確認
+http://localhost:5500上の一時確認ページから実画面のフォームを操作し、通常のCORS制約下で実API・PostgreSQLに通信した。
+モック応答ではなく実際の検索結果IDを照合。通信中のDOMとボタン状態も確認した。
+API停止確認では今回起動したJavaプロセスだけを停止し、8080の接続不能を確認してから画面のエラーを検証した。
+PASS カテゴリ取得 / "APIからカテゴリを取得し、IDを選択値として表示"
+PASS 初期一覧 / [1140,1141,1142,1143]
+PASS 部分一致検索 / [1140,1141,1142]
+PASS 通信中表示 / "読み込み表示・検索ボタン無効化・完了時の復帰"
+PASS 完全一致検索 / [1140,1142]
+PASS カテゴリだけの検索 / [1140,1141]
+PASS 名前とカテゴリのAND検索 / [1140]
+PASS 該当なし表示 / "HTTP 200の空配列を0件と表示"
+PASS クリア後の全件再取得 / [1140,1141,1142,1143]
+PASS API停止時の一覧エラー / "備品一覧を取得できませんでした。通信に失敗しました。APIの起動状態と接続設定を確認してください。"
+PASS API停止時のカテゴリエラー / "カテゴリを取得できませんでした。通信に失敗しました。APIの起動状態と接続設定を確認してください。 備品名のみの検索は利用できます。"
+ブラウザ11項目すべて成功。依頼された6項目をすべて実ブラウザで確認済み。
+APIは停止テスト後に再起動し、GET /searchSupplyのHTTP 200を再確認した。
+
+テストデータ
+確認前はカテゴリ4件・備品0件。前回承認済みの方法でカテゴリ2件・備品4件を一時作成。
+部分一致3件、完全一致2件、カテゴリのみ2件、名前＋カテゴリ1件、該当なし0件を確認した。
+今回のカテゴリID 484,485、備品ID 1140,1141,1142,1143 のみを指定して削除した。残存件数は備品0・カテゴリ0。
+自動採番値は進んでいる。確認後の備品一覧は実データ0件なので、正常な0件表示になる。
+
+未解決事項・確認範囲
+今回のカテゴリ取得・備品一覧／検索の接続に未解決事項はない。
+登録・貸出・返却・編集・履歴のAPI接続は今回の対象外。他画面は固定サンプル表示のまま。
+一覧の編集・貸出リンクはサンプル画面へ移動し、返却ボタンの処理は次の接続対象。
+今回のブラウザ検証データは在庫あり。貸出中／期限切れの実データ表示、実時間10秒のタイムアウト、本番配信・他ブラウザは未確認。
+タイムアウトのエラー変換は単体テスト済み。
+
+手動で再確認する操作
+備品が登録されている状態で、名前の一部＋部分一致、正式名称＋完全一致、カテゴリだけ、名前＋カテゴリを順に検索する。
+存在しない名前で0件を確認する。クリアで全件に戻ることを確認する。
+APIの起動コンソールでCtrl+Cを押して検索し、取得失敗を確認する。
+APIを再起動して検索し直す。カテゴリも取得に失敗した場合は「カテゴリを再取得」を押す。
+検証用データは削除済みなので、0件以外を再現するには検索対象の備品が必要。
+後片付け：検証用のAPI・画面サーバーを停止済み。一時確認ページ・一時データファイル・Chrome専用プロファイルを削除済み。Docker DBは稼働状態を維持。起動時は上記の手順を実行してください。

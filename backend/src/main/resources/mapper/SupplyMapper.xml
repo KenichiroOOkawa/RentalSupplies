@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.app.mapper.SupplyMapper">
+    <resultMap id="searchRow" type="com.example.app.entity.SupplySearchRow">
+        <constructor>
+            <idArg column="supply_id" javaType="java.lang.Integer"/>
+            <arg column="supply_name" javaType="java.lang.String"/>
+            <arg column="category_id" javaType="java.lang.Integer"/>
+            <arg column="category_name" javaType="java.lang.String"/>
+            <arg column="active_loan_id" javaType="java.lang.Integer"/>
+            <arg column="due_at" javaType="java.time.OffsetDateTime"/>
+        </constructor>
+    </resultMap>
+
+    <!-- 英数字だけを半角へ揃え、カナや記号の幅・英字の大小は保持する。 -->
+    <sql id="widthTranslation">
+        '０１２３４５６７８９ＡＢＣＤＥＦＧＨＩＪＫＬＭＮＯＰＱＲＳＴＵＶＷＸＹＺａｂｃｄｅｆｇｈｉｊｋｌｍｎｏｐｑｒｓｔｕｖｗｘｙｚ',
+        '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
+    </sql>
+
+    <select id="search" resultMap="searchRow">
+        SELECT s.supply_id, s.supply_name, s.category_id, c.category_name,
+               r.loan_id AS active_loan_id, r.due_at
+        FROM supply s
+        JOIN category c ON c.category_id = s.category_id
+        LEFT JOIN rental_log r ON r.supply_id = s.supply_id AND r.return_at IS NULL
+        <where>
+            <if test="supplyName != null and supplyName != ''">
+                <choose>
+                    <when test="nameMatch == 'exact'">
+                        AND translate(s.supply_name, <include refid="widthTranslation"/>)
+                            = translate(#{supplyName}, <include refid="widthTranslation"/>)
+                    </when>
+                    <otherwise>
+                        AND translate(s.supply_name, <include refid="widthTranslation"/>)
+                            LIKE ('%' || translate(#{supplyName}, <include refid="widthTranslation"/>) || '%')
+                            ESCAPE '!'
+                    </otherwise>
+                </choose>
+            </if>
+            <if test="categoryId != null">
+                AND s.category_id = #{categoryId}
+            </if>
+        </where>
+        ORDER BY c.category_name ASC, s.supply_name ASC, s.supply_id ASC
+    </select>
+
+    <select id="existsById" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM supply WHERE supply_id = #{supplyId})
+    </select>
+
+    <update id="update">
+        UPDATE supply
+        <set>
+            supply_name = #{supplyName},
+            category_id = #{categoryId},
+        </set>
+        WHERE supply_id = #{supplyId}
+    </update>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="supplyId" keyColumn="supply_id">
+        INSERT INTO supply (supply_name, category_id)
+        VALUES (#{supplyName}, #{categoryId})
+    </insert>
+</mapper>

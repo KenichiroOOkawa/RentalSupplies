@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>備品登録 | 備品貸出管理</title>
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="js/supply-form.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">本文へ移動</a>
+  <header class="site-header">
+    <div class="header-content">
+      <a class="site-title" href="index.html">備品貸出管理</a>
+      <nav aria-label="メインメニュー">
+        <a href="index.html">備品一覧</a>
+        <a href="register.html" aria-current="page">備品登録</a>
+        <a href="history.html">貸借履歴</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main-content" class="container">
+    <h1>備品登録</h1>
+    <p id="form-status" class="field-help" role="status" aria-live="polite">情報を読み込んでいます…</p>
+    <p id="form-error" class="api-error" role="alert" hidden></p>
+    <p id="form-success" class="api-success" role="status" hidden></p>
+    <button id="load-retry" type="button" class="button" hidden>情報を再取得</button>
+    <noscript><p class="api-error">この画面の操作にはJavaScriptを有効にしてください。</p></noscript>
+    <form id="supply-form" data-operation="register" class="panel form-panel" aria-label="備品登録の入力項目">
+      <fieldset id="form-fields" disabled>
+        <p class="field-help">備品IDは登録時に自動で付与されます。</p>
+        <div class="field">
+          <label for="supply-name">備品名 <span class="required">必須</span></label>
+          <input id="supply-name" name="supplyName" type="text" placeholder="例：USB-C ドッキングステーション" required>
+        </div>
+        <fieldset class="category-choice">
+          <legend>カテゴリ <span class="required">必須</span></legend>
+          <div class="radio-options">
+            <label><input type="radio" name="categoryMode" value="existing" checked>既存カテゴリを選択</label>
+            <label><input type="radio" name="categoryMode" value="new">新しいカテゴリを作成</label>
+          </div>
+          <div class="field existing-category">
+            <label for="category">既存カテゴリ</label>
+            <select id="category" name="categoryID"><option value="" selected disabled>選択してください</option></select>
+          </div>
+          <div class="field new-category">
+            <label for="new-category">新カテゴリ名</label>
+            <input id="new-category" name="newCategoryName" type="text" disabled placeholder="例：周辺機器">
+            <p class="field-help">同名のカテゴリがある場合は、既存カテゴリを選択してください。</p>
+          </div>
+        </fieldset>
+        <div class="form-actions">
+          <button id="submit-button" type="submit" class="button button-primary" disabled>登録する</button>
+          <a href="index.html" class="button">キャンセル</a>
+        </div>
+      </fieldset>
+    </form>
+    <a id="register-another" href="register.html" class="button" hidden>続けて登録する</a>
+    <a href="index.html" class="back-link">備品一覧へ戻る</a>
+  </main>
+</body>
+</html>

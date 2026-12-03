@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.app.mapper.RegistrationTestMapper">
+    <select id="insertHistoryLoan" resultType="int" affectData="true" flushCache="true">
+        INSERT INTO rental_log (supply_id, borrower_name, borrow_at, due_at, return_at)
+        VALUES (#{supplyId}, #{borrowerName}, #{borrowAt}, #{dueAt},
+                #{returnAt,jdbcType=TIMESTAMP_WITH_TIMEZONE})
+        RETURNING loan_id
+    </select>
+    <select id="findRentalLogsBySupply" resultType="com.example.app.entity.RentalLog">
+        SELECT loan_id, supply_id, borrower_name, borrow_at, due_at, return_at
+        FROM rental_log WHERE supply_id = #{supplyId} ORDER BY loan_id
+    </select>
+    <delete id="deleteLoan">
+        DELETE FROM rental_log WHERE loan_id = #{loanId}
+    </delete>
+    <select id="insertLoan" resultType="int" affectData="true" flushCache="true">
+        INSERT INTO rental_log (supply_id, borrower_name, borrow_at, due_at, return_at)
+        VALUES (#{supplyId}, '検索編集テスト', #{borrowAt}, #{dueAt},
+                #{returnAt,jdbcType=TIMESTAMP_WITH_TIMEZONE})
+        RETURNING loan_id
+    </select>
+    <select id="findLoan" resultType="map">
+        SELECT loan_id, supply_id, borrower_name, borrow_at, due_at, return_at
+        FROM rental_log WHERE loan_id = #{loanId}
+    </select>
+    <select id="findCategoryByName" resultType="com.example.app.entity.Category">
+        SELECT category_id, category_name FROM category WHERE category_name = #{name}
+    </select>
+    <select id="findSupplyById" resultType="com.example.app.entity.Supply">
+        SELECT supply_id, supply_name, category_id FROM supply WHERE supply_id = #{id}
+    </select>
+    <select id="findSuppliesByCategory" resultType="com.example.app.entity.Supply">
+        SELECT supply_id, supply_name, category_id FROM supply WHERE category_id = #{categoryId}
+    </select>
+    <select id="countLoans" resultType="int">
+        SELECT count(*) FROM rental_log WHERE supply_id = #{supplyId}
+    </select>
+    <delete id="deleteSupply">
+        DELETE FROM supply WHERE supply_id = #{id}
+    </delete>
+    <delete id="deleteCategory">
+        DELETE FROM category WHERE category_id = #{id}
+    </delete>
+</mapper>

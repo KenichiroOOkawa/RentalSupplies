@@ -1,0 +1,94 @@
+各画面の入力チェック・再入力案内 確認報告
+確認日：2026年11月23日（日本時間）
+
+変更内容
+・frontend/public/js/validation.js（新規）
+  必須文字列、検索方式、整数形式・範囲、履歴状態、実在日付・範囲逆転を検証。
+  エラー表示、再入力案内、該当欄のaria-invalid・フォーカスを共通化。
+  HTML標準のrequired等で送信が止まる場合も、画面内にエラーを表示する。
+・frontend/public/js/form-data.js
+  登録・編集の備品名、新カテゴリ名、貸出氏名の空白だけの入力を送信前に拒否。
+  未使用のカテゴリ入力欄は検証しない。正常な文字列は変換せずAPIへ渡す。
+・frontend/public/js/supply-form.js
+  登録・編集・貸出の入力エラーとAPIの400応答で再入力を案内。
+  同名カテゴリの競合時も修正を案内。既存の再入力・再送信操作を維持。
+・frontend/public/js/supplies.js
+  備品検索の検索方式・カテゴリID形式を送信前に検証。
+  不正入力を修正して再検索できる。返却のID不正時は対象の選び直しを案内。
+・frontend/public/js/history.js
+  履歴のID形式・範囲、状態、日付と範囲を送信前に検証。
+  検証エラー時は通信せず、入力欄を操作可能なまま再入力を促す。
+  APIの400応答でも再入力を案内。正常検索・ページ移動は従来どおり。
+・frontend/tests/validation.test.mjs（新規）
+  空白・正常文字列・整数境界・状態・実在日付・閏日・範囲逆転・画面表示の11テスト。
+・frontend/tests/forms.test.mjs
+  カテゴリの異常系テストへ正常な備品名を指定し、エラー原因も検証するよう更新。
+・docs/frontend-input-validation-2026-11-23.txt（本書）
+
+既存実装を維持した箇所
+・バックエンドは既にBean ValidationをService入口で実行しており、変更していない。
+  RegisterSupplyRequest、ModifySupplyRequest、BorrowSupplyRequest、ReturnSupplyRequest、
+  SupplySearchRequest、RentalHistoryRequest、HistoryFiltersValidatorを確認した。
+・@RestControllerAdviceのApiExceptionHandlerによるエラーコード・メッセージ応答も維持。
+・カテゴリの存在・重複、備品の存在、貸出・返却状態は引き続きバックエンドでも判定。
+  フロントの入力チェックを回避した要求でも、API側で拒否する。
+・返却には入力欄がなく、従来の貸出ID検証をそのまま利用。
+・HTMLのrequired、select、日付・数値入力欄を維持。長さ上限など新しい業務制約は追加していない。
+・空白集合は既存JavaのisBlank/stripに合わせ、氏名は既存の除去対象である空白・区切り文字も検証。
+  正常な入力の保存時の正規化は従来どおりバックエンドへ任せる。
+・一覧カテゴリID・履歴備品IDの検索条件は、既存APIの符号付き32ビット整数と整合させた。
+  検索条件の0・負数を新たに入力不正にはしていない。登録・編集・貸出・返却の対象IDは従来どおり正数。
+・新しいライブラリ、ラムダ式、アロー関数は追加していない。
+
+実施したテスト・結果
+成功：frontendで npm.cmd test
+  43件成功、失敗・スキップ0件（既存32件＋追加11件）。
+成功：frontendで npm.cmd run typecheck
+成功：node.exe --check によるvalidation.js、supply-form.js、supplies.js、history.jsの構文確認。
+成功：backendで以下を実行（DB統合テストは含まない）。
+  .\gradlew.bat test --tests '*InputValidationTests' --tests '*controller.*Tests' --tests '*ServiceTests'
+  入力検証・Controller・Serviceの既存126テスト成功。BUILD SUCCESSFUL。
+
+成功：Chrome実ブラウザ・実APIによる13項目
+ 1. 登録のHTML必須チェックで画面内に再入力案内。
+ 2. 空白だけの備品名を拒否し該当欄へフォーカス、再入力可能。
+ 3. 空白だけの新カテゴリ名を拒否。
+ 4. API側のカテゴリ不存在エラーを表示し、再入力可能。
+ 5. 登録内容修正後に正常登録。
+ 6. 編集の空白名を拒否し、修正後に正常更新。
+ 7. 貸出の空白だけの氏名を拒否し、修正後に正常貸出。
+ 8. 履歴の貸出日範囲逆転をフロントで拒否。
+ 9. 履歴の返却日範囲逆転をフロントで拒否。
+10. 履歴のID範囲外を拒否し、修正後に再検索成功。
+11. 備品検索の不正な一致方法を拒否し、修正後に再検索成功。
+12. 既存の貸出ID検証を維持し、正常返却を回帰確認。
+13. API直接呼び出しの不正入力10ケースをHTTP 400・メッセージありで拒否：
+    空白備品名で登録、空白新カテゴリ名で登録、空白名で編集、空白氏名で貸出、
+    不正検索方式、貸出日の範囲逆転、存在しない返却日、履歴ID範囲外、
+    不正履歴状態、貸出ID 0の返却。
+
+ブラウザ確認はhttp://localhost:5500の実画面からhttp://localhost:8080へ接続。
+一時の同一オリジン検証HTMLからiframe内の各画面を操作した。
+chrome.exe --headless --disable-gpu --no-first-run --no-default-browser-check
+  --window-size=1440,1300 --virtual-time-budget=90000
+  --user-data-dir=<専用一時ディレクトリ> --dump-dom
+  http://localhost:5500/__validation-check.html
+通信モックやCORS無効化は使用していない。一時検証ファイルは終了後に削除。
+
+起動・操作
+・ルート：docker compose up -d
+・backend：.\gradlew.bat bootRun
+・frontend：npm.cmd run dev
+・ブラウザ：http://localhost:5500/index.html
+  登録・編集・貸出で未入力または空白だけを入力して実行すると、再入力案内を表示。
+  有効な値へ修正して再実行できる。履歴では日付範囲逆転なども確認できる。
+・API_BASE_URL、ポート、CORS設定は変更していない。
+
+未実施・残存リスク
+・Chrome以外の実ブラウザ、スマートフォン実機、production build、DB統合テスト全件の再実行は未実施。
+・ブラウザによってHTML標準チェックの説明文は異なるが、画面内の日本語の再入力案内は共通。
+・同名カテゴリや同時貸出などの業務上の競合判定は既存バックエンドの処理を維持した。
+  今回は入力チェックを中心に確認し、それらの競合テスト全件は再実施していない。
+・本件の対象範囲に未解決の仕様判断・再現した不具合はない。
+
+後片付け：テスト識別子iv_check_937d5f2c3f_の貸出ID1176・備品ID1150を、IDとテスト名で照合して各1件削除し、該当IDの残存件数0/0を確認。新カテゴリは作成していない。自動採番値は進んでいる。検証用API・フロントエンドは停止し、一時検証画面とChromeプロファイルを削除した。Docker DBは起動状態を維持。

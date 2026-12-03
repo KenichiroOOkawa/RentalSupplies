@@ -1,0 +1,139 @@
+返却・履歴検索・ページ分割 API接続 作業報告
+確認日：2026年11月23日（日本時間）
+
+1. 変更ファイル
+・frontend/public/index.html
+  返却処理中・成功・失敗の表示欄を追加。
+・frontend/public/js/supplies.js
+  表示行のactiveLoanIdを固定して返却。連打を抑止し、処理後は適用済みの
+  検索条件で一覧を再取得。返却要求を自動再送したり、別の貸出IDへ置換しない。
+・frontend/public/history.html
+  サンプル行を削除し、検索フォーム・取得状態・エラー・再取得・ページ操作を接続。
+・frontend/public/js/history.js（新規）
+  初期取得、8条件のAND検索、0件・通信中・失敗、20件単位の前後移動を実装。
+  新検索・クリアは1ページ目。ページ移動には検索実行時の条件を使い、未送信の
+  入力変更は混入させない。hasNextに従って次へを制御し、取得失敗時は前後移動を無効化。
+  APIの順番を保ち、日時は日本時間、未返却日時は「-」で表示。
+・frontend/public/js/api.js
+  既存の共通通信を利用してreturnLoan・buildHistoryUrl・searchHistoryを追加。
+  本文なしPUTを送れるようにし、JSONヘッダーは本文がある場合だけ付与。
+  HTTPステータス・エラーコードを維持し、更新の通信失敗は結果不明として扱う。
+・frontend/tests/return-history.test.mjs（新規）
+  返却要求・異常応答・再送抑止・履歴条件・ページ・応答形式の単体テスト12件。
+・docs/frontend-return-history-2026-11-23.txt（本書）
+
+バックエンド、DDL、依存ライブラリは変更していない。ラムダ式・アロー関数は追加していない。
+
+2. API・資料の対応
+・返却：PUT /api/loans/{loanId}/return、本文なし。
+  200：loanID・returnDateを表示。404/409：APIのエラーメッセージを表示し一覧を更新。
+・履歴：GET /rentalLog
+  supplyID、supplyName、borrowerName、borrowedFrom、borrowedTo、returnedFrom、
+  returnedTo、status、pageをクエリ送信。空の条件は省略。
+  itemsを表示し、hasNextで次ページの有無を判断。総件数・総ページ数は推測しない。
+・状態値：ON_LOAN、OVERDUE、RETURNED、UNRETURNED。
+・並び順：備品名、備品ID、貸出確定日時、貸出IDの昇順をAPI側で決定。
+  同順位の貸出IDによる順序を画面側で変更しない。
+
+既に承認済みの資料間の相違は従来方針を継続：
+・docs/API一覧表.xlsx「API一覧」E7は貸出IDを含むURL、F7/G7にはloanID必須の記載。
+  承認済みの「URLから取得・本文不要」と、既存ReturnControllerに合わせた。
+・同ファイル「API詳細」G49の備品名部分一致に対し、docs/requirements.md:54は
+  現在名の完全一致。承認済みの完全一致と、既存RentalLogMapper.xmlに合わせた。
+  氏名の空白除去、日付の日本時間・両端日包含も既存バックエンドの処理を利用。
+新たに仕様判断が必要になる相違はなかった。
+
+3. 起動方法・接続設定
+プロジェクトルートで：
+  docker compose up -d
+別のPowerShellで：
+  cd backend
+  .\gradlew.bat bootRun
+別のPowerShellで：
+  cd frontend
+  npm.cmd run dev
+
+APIの起動完了後、ブラウザで以下を開く：
+  http://localhost:5500/index.html
+  http://localhost:5500/history.html
+HTMLをfile://で直接開かない。127.0.0.1は許可オリジンと異なるためlocalhostを使用。
+
+・画面：frontend/package.jsonのdev/startはlocalhost:5500。
+・API：backend/src/main/resources/application.ymlは8080。
+・APIベースURL：frontend/public/js/config.jsのAPI_BASE_URLで一括設定。
+・既存WebConfigのCORS設定を確認。http://localhost:5500からGET/POST/PUT/OPTIONS、
+  Accept/Content-Typeを許可。設定追加・重複なし。fetchはcredentials:"omit"。
+・実際に5500の画面から8080へ接続し、返却PUTのプリフライトを含めて成功。
+今回のAPI検証には既存のbackend/build/libs/rental-supplies.jarを使用した。
+
+4. 実施したテストと結果
+成功：frontendで npm.cmd test
+  32件成功、失敗・スキップ0件（既存20件＋追加12件）。
+  Node.js単体テストではfetchをモックし、404・409や通信失敗の扱いも確認。
+成功：frontendで node.exe --check public/js/history.js
+成功：frontendで node.exe --check public/js/supplies.js
+成功：frontendで npm.cmd run typecheck
+
+成功：Chrome実ブラウザ確認 合計16項目（通常13、API停止中3）
+  専用の一時HTMLから同一オリジンの実画面をiframeで操作し、実API・実DBに接続。
+  CORS無効化や通信モックは使用していない。
+  実行例：chrome.exe --headless --disable-gpu --no-first-run
+    --no-default-browser-check --window-size=1440,1300 --virtual-time-budget=90000
+    --user-data-dir=<検証専用一時ディレクトリ> --dump-dom
+    http://localhost:5500/__rh-check.html
+  API停止中は上記URLへ?mode=offlineを指定。一時検証ファイルは終了後に削除。
+
+通常時13項目：
+  1) 初期20件、1ページ目、hasNextによる次へ。
+  2) 全23件を20件＋3件に分割、前へ・末尾の次へ無効化。
+  3) AND条件・日付境界、同順位21件の欠落・重複なし、未送信入力の混入なし。
+  4) 新検索は1ページ目、0件と通信失敗の区別。
+  5) 全8条件AND、氏名の空白除去後完全一致。
+  6) 履歴の備品名完全一致。
+  7) 4種類の状態検索、未返却日時は「-」。
+  8) 返却日指定で未返却を除外し、指定日を含む。
+  9) 日付範囲逆転の400表示、ページ操作抑止、クリアで復帰。
+ 10) 返却成功、連打抑止、貸出ID・返却日時表示、一覧更新。
+ 11) 古い画面の貸出IDで返却すると返却済み409を表示。再貸出は未返却のまま。
+     元の返却日時も変更されず、一覧再取得後は新しい貸出IDを表示。
+ 12) 再取得後の新しい貸出と、期限切れ貸出を返却できる。
+ 13) 返却後の履歴検索に状態・返却日時が反映される。
+
+API停止中3項目：
+ 14) 履歴の通信失敗表示、ページ操作抑止、再取得ボタン表示。
+ 15) 再取得も失敗した後に検索操作を復帰。
+ 16) 備品一覧の通信失敗表示の回帰確認。
+API停止はHTTP接続不能を確認してから実行し、確認後は再起動のHTTP 200も確認した。
+環境起因でChromeの制限内実行がGPUエラー終了したため、許可後の実行で上記を確認。
+
+5. テストデータと後片付け
+事前承認済みのテストデータ作成・更新・対象ID指定削除の範囲で実施。
+識別子：rh_check_241c061388_
+カテゴリ：488
+備品：1147、1148、1149
+貸出履歴：1152～1174（23件）と、画面からの再貸出1175（1件）。
+履歴24件→備品3件→カテゴリ1件の順で、取得済みIDだけを指定して削除。
+DELETE件数は24/3/1、削除後の該当ID残存件数は0/0/0。
+既存データの初期化はしていない。自動採番値は進んでいる。
+
+6. 未実施・残存リスク
+・不存在貸出404と、返却通信失敗時の結果不明・自動再送抑止は単体テストで確認。
+  実ブラウザから送信中に貸出記録を削除するケースや、返却応答だけを遮断する
+  ケースは未実施。API停止中の履歴・一覧の実通信エラーは確認済み。
+・ページ移動の間に他の利用者が履歴を追加・変更する場合、既存APIのOFFSET方式では
+  ページ間のスナップショットは保証されない。今回APIの方式は変更していない。
+・Chrome以外のブラウザ、スマートフォン実機、production build、バックエンド全件
+  テストの再実行は未実施。今回はHTML/JavaScriptの接続変更を対象に確認した。
+・要求された接続範囲に未解決の仕様判断・再現した不具合はない。
+
+7. 利用者が再確認する手順
+・貸出中の行の返却を押し、貸出ID・返却日時の成功表示と在庫ありへの更新を確認。
+・同じ貸出中の一覧を2タブで開く。片方で返却・再貸出後、古いタブで返却を押す。
+  返却済みエラーとなり、新しい貸出が貸出中のまま残ることを確認。
+・履歴に備品名・ID・氏名・状態・日付を指定して検索。検索後に入力欄だけ変更し、
+  次へを押すと検索実行済みの条件を保つことを確認。検索を押すと1ページ目へ戻る。
+・21件以上の履歴で20件のページ境界、末尾の次へ無効化、クリア・0件を確認。
+・APIを停止し、履歴で検索または再取得。エラー表示と前後移動の無効化を確認。
+  APIを再起動して再取得し、正常表示へ戻ることを確認。
+
+終了状態：検証用API・フロントエンドは停止。一時検証画面・Chromeプロファイルを削除。Docker DBは起動状態を維持。上記手順で起動して利用してください。

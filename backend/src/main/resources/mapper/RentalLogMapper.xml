@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.app.mapper.RentalLogMapper">
+    <resultMap id="historyRow" type="com.example.app.entity.RentalHistoryRow">
+        <constructor>
+            <idArg column="loan_id" javaType="java.lang.Integer"/>
+            <arg column="supply_id" javaType="java.lang.Integer"/>
+            <arg column="supply_name" javaType="java.lang.String"/>
+            <arg column="borrower_name" javaType="java.lang.String"/>
+            <arg column="borrow_at" javaType="java.time.OffsetDateTime"/>
+            <arg column="due_at" javaType="java.time.OffsetDateTime"/>
+            <arg column="return_at" javaType="java.time.OffsetDateTime"/>
+        </constructor>
+    </resultMap>
+
+    <select id="findHistory" resultMap="historyRow">
+        SELECT r.loan_id, r.supply_id, s.supply_name, r.borrower_name, r.borrow_at, r.due_at, r.return_at
+        FROM rental_log r
+        JOIN supply s ON s.supply_id = r.supply_id
+        <where>
+            <if test="supplyId != null">
+                AND r.supply_id = #{supplyId}
+            </if>
+            <if test="supplyName != null">
+                AND translate(s.supply_name,
+                    <include refid="com.example.app.mapper.SupplyMapper.widthTranslation"/>)
+                    = translate(#{supplyName},
+                    <include refid="com.example.app.mapper.SupplyMapper.widthTranslation"/>)
+            </if>
+            <if test="borrowerName != null">
+                AND r.borrower_name = #{borrowerName}
+            </if>
+            <if test="borrowedFrom != null">
+                AND r.borrow_at &gt;= #{borrowedFrom}
+            </if>
+            <if test="borrowedToExclusive != null">
+                AND r.borrow_at &lt; #{borrowedToExclusive}
+            </if>
+            <if test="returnedFrom != null or returnedToExclusive != null">
+                AND r.return_at IS NOT NULL
+            </if>
+            <if test="returnedFrom != null">
+                AND r.return_at &gt;= #{returnedFrom}
+            </if>
+            <if test="returnedToExclusive != null">
+                AND r.return_at &lt; #{returnedToExclusive}
+            </if>
+            <choose>
+                <when test="status == 'RETURNED'">
+                    AND r.return_at IS NOT NULL
+                </when>
+                <when test="status == 'UNRETURNED'">
+                    AND r.return_at IS NULL
+                </when>
+                <when test="status == 'ON_LOAN'">
+                    AND r.return_at IS NULL AND r.due_at &gt; #{now}
+                </when>
+                <when test="status == 'OVERDUE'">
+                    AND r.return_at IS NULL AND r.due_at &lt;= #{now}
+                </when>
+            </choose>
+        </where>
+        ORDER BY s.supply_name ASC, r.supply_id ASC, r.borrow_at ASC, r.loan_id ASC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="findByIdForUpdate" resultType="com.example.app.entity.RentalLog">
+        SELECT loan_id, supply_id, borrower_name, borrow_at, due_at, return_at
+        FROM rental_log
+        WHERE loan_id = #{loanId}
+        FOR UPDATE
+    </select>
+
+    <update id="updateReturnAt">
+        UPDATE rental_log
+        SET return_at = #{returnAt}
+        WHERE loan_id = #{loanId} AND return_at IS NULL
+    </update>
+
+    <insert id="insertOpenLoan" useGeneratedKeys="true" keyProperty="loanId" keyColumn="loan_id">
+        INSERT INTO rental_log (supply_id, borrower_name, borrow_at, due_at, return_at)
+        VALUES (#{supplyId}, #{borrowerName}, #{borrowAt}, #{dueAt}, NULL)
+        ON CONFLICT (supply_id) WHERE return_at IS NULL DO NOTHING
+    </insert>
+</mapper>

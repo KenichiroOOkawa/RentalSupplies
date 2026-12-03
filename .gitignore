@@ -1,0 +1,6 @@
+backend/.gradle/
+backend/.gradle-local/
+backend/build/
+frontend/node_modules/
+frontend/.next/
+frontend/tsconfig.tsbuildinfo
